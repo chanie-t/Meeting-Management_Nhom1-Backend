@@ -19,6 +19,21 @@ cd Meeting-Management_Nhom1-Backend
 
 Sao chép `.env.example` thành `.env` và điền giá trị Technical Leader đã gửi. Không đưa file `.env` lên GitHub.
 
+## Tạo cơ sở dữ liệu
+
+Cần MySQL 8.0.16 trở lên. Mở từng file dưới đây bằng MySQL Workbench và chạy cả file, đúng thứ tự, trước khi chạy backend lần đầu:
+
+| Thứ tự | File | Dùng để |
+|---|---|---|
+| 1 | `database/create_database.sql` | Tạo CSDL `quan_ly_lich_hop` và các bảng. **Xóa toàn bộ dữ liệu cũ** nếu đã có |
+| 2 | `database/du_lieu_mau/insert_danh_muc.sql` | Vai trò, phòng ban, người dùng, phòng họp, thiết bị |
+| 3 | `database/du_lieu_mau/insert_nghiep_vu.sql` | Cuộc họp, người tham dự, đặt phòng, thông báo |
+| 4 | Ba file trong `database/thu_tuc/` | Stored Procedure xem phòng trống, đặt phòng, đặt thiết bị. Chạy lại nhiều lần được |
+
+- File 2 và 3 chỉ chạy một lần. Muốn nạp lại thì chạy lại từ file 1.
+- Đăng nhập và quản lý người dùng chỉ cần file 1 và 2.
+- Mật khẩu tài khoản mẫu: hỏi nhóm trưởng.
+
 ## Cách chạy
 
 Windows:

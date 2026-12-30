@@ -17,7 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-// Mỗi request đọc lại tài khoản từ CSDL, để khóa tài khoản hoặc đổi vai trò có tác dụng ngay.
+// Mỗi request đọc lại tài khoản từ CSDL, để khóa tài khoản, đổi vai trò, đổi mật khẩu có tác dụng ngay.
 // Không đặt @Component: SecurityConfig tự tạo và gắn vào chuỗi bảo mật.
 class KiemTraPhienFilter extends OncePerRequestFilter {
 
@@ -36,7 +36,8 @@ class KiemTraPhienFilter extends OncePerRequestFilter {
         if (xacThuc != null && xacThuc.getPrincipal() instanceof NguoiDangNhap cu) {
             NguoiDangNhap moi;
             try {
-                moi = dangNhapService.docLai(cu.maNguoiDung()).orElse(null);
+                moi = dangNhapService.docLai(cu.maNguoiDung())
+                        .filter(n -> n.dauMatKhau().equals(cu.dauMatKhau())).orElse(null);
             } catch (RuntimeException e) {
                 // Lỗi trong filter không tự tới XuLyLoi, phải chuyển sang để trả đúng kiểu báo lỗi chung
                 xuLyLoi.resolveException(request, response, null, e);
@@ -47,7 +48,7 @@ class KiemTraPhienFilter extends OncePerRequestFilter {
             if (moi != null) {
                 phien.setAuthentication(moi.taoXacThuc());
             } else {
-                // Tài khoản đã bị khóa hoặc không còn: hủy phiên, coi như chưa đăng nhập
+                // Tài khoản đã bị khóa, không còn, hoặc đã đổi mật khẩu ở máy khác: hủy phiên, coi như chưa đăng nhập
                 HttpSession session = request.getSession(false);
                 if (session != null) {
                     session.invalidate();
