@@ -75,6 +75,7 @@ Phạm vi: STT 5–14 của Kế hoạch code. Đổi API nào thì báo cả ha
 ```
 - Sai email hoặc mật khẩu: 401 `DN01`, cùng một câu "Email hoặc mật khẩu không chính xác".
 - Tài khoản bị khóa: 403 `DN02`. Bỏ trống: 400 `DN03`.
+- Đang đăng nhập mà bị khóa: request tiếp theo nhận 401 `Q01`. Bị đổi vai trò: quyền mới có tác dụng ngay ở request tiếp theo.
 - Mở trang web: frontend gọi `GET /api/toi` trước. Nhận 401 thì hiện trang đăng nhập.
 - Không bao giờ trả `matKhau` ra ngoài, ở bất kỳ API nào.
 

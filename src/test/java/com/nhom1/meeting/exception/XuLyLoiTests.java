@@ -13,6 +13,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,12 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nhom1.meeting.config.SecurityConfig;
 import com.nhom1.meeting.controller.KiemTraController;
+import com.nhom1.meeting.service.DangNhapService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
 @WebMvcTest(KiemTraController.class)
 @Import({ SecurityConfig.class, XuLyLoiTests.ThuController.class })
+@WithMockUser
 class XuLyLoiTests {
 
     record Thu(@NotBlank(message = "Vui lòng nhập tên") String ten) {
@@ -52,6 +56,10 @@ class XuLyLoiTests {
 
     @Autowired
     MockMvc mvc;
+
+    // SecurityConfig cần có Service này
+    @MockitoBean
+    DangNhapService dangNhapService;
 
     @Test
     void backendChayVaGuiCookieCsrf() throws Exception {
