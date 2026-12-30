@@ -56,16 +56,32 @@ class LichHopTests {
     }
 
     private String yeuCau(String phong) {
+        return yeuCau(phong, null);
+    }
+
+    private String yeuCau(String phong, String noiDung) {
         return """
                 {"tieuDe":"STT8-%s","thoiGianBatDau":"%sT09:00:00","thoiGianKetThuc":"%sT10:00:00",
-                 "dsNguoiMoi":[15,16],"datPhong":%s}
-                """.formatted(UUID.randomUUID(), ngay, ngay, phong);
+                 "dsNguoiMoi":[15,16],"datPhong":%s,"noiDung":%s}
+                """.formatted(UUID.randomUUID(), ngay, ngay, phong, json.writeValueAsString(noiDung));
     }
 
     private int tao() throws Exception {
         var response = gui(4, "", yeuCau("null")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         return json.readTree(response).get("maCuocHop").asInt();
+    }
+
+    @Test
+    void gioiHanNoiDungCuocHop() throws Exception {
+        String hopLe = "ộ".repeat(5000);
+        gui(4, "", yeuCau("null", hopLe)).andExpect(status().isOk());
+        int truoc = sql.queryForObject("select count(*) from cuoc_hop", Integer.class);
+        for (String quaDai : new String[]{hopLe + "a", "a".repeat(70000)}) {
+            gui(4, "", yeuCau("null", quaDai)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.ma").value("DL01"));
+        }
+        assertEquals(truoc, sql.queryForObject("select count(*) from cuoc_hop", Integer.class));
     }
 
     @Test
@@ -135,6 +151,9 @@ class LichHopTests {
                 """).andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH05"));
         assertEquals(4, sql.queryForObject("select count(*) from nguoi_tham_du where ma_cuoc_hop=?", Integer.class, id));
         assertEquals(3, sql.queryForObject("select count(*) from thong_bao where ma_cuoc_hop=?", Integer.class, id));
+        assertEquals(1, sql.queryForObject(
+                "select count(distinct binary noi_dung) from thong_bao where ma_cuoc_hop=? and loai_thong_bao='MOI_HOP'",
+                Integer.class, id));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.nhom1.meeting.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -24,6 +25,8 @@ import static org.springframework.http.HttpStatus.*;
 public class CuocHopService {
 
     private static final ZoneId GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter GIO_MOI_HOP = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
+    private static final int DO_DAI_NOI_DUNG_TOI_DA = 5000;
     private final CuocHopRepository hop;
     private final NguoiDungRepository nguoi;
     private final NguoiThamDuRepository thamDu;
@@ -94,6 +97,11 @@ public class CuocHopService {
         if (r.tieuDe() == null || r.tieuDe().isBlank() || r.tieuDe().length() > 255) {
             throw new LoiNghiepVu(BAD_REQUEST, "DP01", "Tiêu đề cần từ 1 đến 255 ký tự");
         }
+        String noiDung = r.noiDung();
+        if (noiDung != null && noiDung.codePointCount(0, noiDung.length()) > DO_DAI_NOI_DUNG_TOI_DA) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DL01",
+                    "Nội dung cuộc họp không được vượt quá " + DO_DAI_NOI_DUNG_TOI_DA + " ký tự");
+        }
         kiemTraGio(r.thoiGianBatDau(), r.thoiGianKetThuc());
         if (r.thoiGianBatDau().isBefore(LocalDateTime.now(GIO_VN))) {
             throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ bắt đầu đã qua");
@@ -160,7 +168,7 @@ public class CuocHopService {
             tb.setLoaiThongBao("MOI_HOP");
             String tieuDe = "Lời mời họp: " + h.getTieuDe();
             tb.setTieuDe(tieuDe.substring(0, Math.min(255, tieuDe.length())));
-            tb.setNoiDung("Bạn được mời tham dự cuộc họp lúc " + h.getThoiGianBatDau());
+            tb.setNoiDung("Bạn được mời tham dự cuộc họp lúc " + h.getThoiGianBatDau().format(GIO_MOI_HOP) + ".");
             thongBao.save(tb);
         }
     }
