@@ -47,22 +47,17 @@ public class DangNhapService {
                     "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên");
         }
 
-        return thongTin(nguoiDung);
+        return NguoiDangNhap.tu(nguoiDung);
     }
 
     // Thông tin mới nhất của người đang đăng nhập, rỗng nếu tài khoản đã bị khóa hoặc không còn
     @Transactional(readOnly = true)
     public Optional<NguoiDangNhap> docLai(Integer maNguoiDung) {
-        return nguoiDungRepository.findById(maNguoiDung).filter(this::dangHoatDong).map(this::thongTin);
+        return nguoiDungRepository.findById(maNguoiDung).filter(this::dangHoatDong).map(NguoiDangNhap::tu);
     }
 
     private boolean dangHoatDong(NguoiDung nguoiDung) {
         return nguoiDung.getTrangThai() == 1;
-    }
-
-    private NguoiDangNhap thongTin(NguoiDung nguoiDung) {
-        return new NguoiDangNhap(nguoiDung.getMaNguoiDung(), nguoiDung.getHoTen(), nguoiDung.getEmail(),
-                nguoiDung.getVaiTro().getTenVaiTro());
     }
 
     private boolean trong(String s) {

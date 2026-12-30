@@ -65,8 +65,11 @@ class DangNhapTests {
     @MockitoBean
     NguoiDungRepository nguoiDungRepository;
 
+    private String matKhauDaMaHoa;
+
     @BeforeEach
     void taoTaiKhoan() {
+        matKhauDaMaHoa = maHoa.encode(MAT_KHAU);
         taiKhoan(1, "admin@example.com", "ADMIN", 1);
         taiKhoan(2, "datlich@example.com", "NGUOI_DAT_LICH", 1);
         taiKhoan(3, "thamdu@example.com", "NGUOI_THAM_DU", 1);
@@ -229,7 +232,7 @@ class DangNhapTests {
         nguoiDung.setMaNguoiDung(ma);
         nguoiDung.setHoTen("Người " + ma);
         nguoiDung.setEmail(email);
-        nguoiDung.setMatKhau(maHoa.encode(MAT_KHAU));
+        nguoiDung.setMatKhau(matKhauDaMaHoa);
         nguoiDung.setTrangThai((byte) trangThai);
         nguoiDung.setVaiTro(vaiTro);
         when(nguoiDungRepository.findByEmail(email)).thenReturn(Optional.of(nguoiDung));

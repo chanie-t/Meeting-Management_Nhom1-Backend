@@ -27,7 +27,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class DangNhapController {
 
     private final DangNhapService dangNhapService;
-    private final SecurityContextRepository luuPhien = new HttpSessionSecurityContextRepository();
+    private static final SecurityContextRepository NOI_LUU_PHIEN = new HttpSessionSecurityContextRepository();
 
     public DangNhapController(DangNhapService dangNhapService) {
         this.dangNhapService = dangNhapService;
@@ -37,16 +37,20 @@ public class DangNhapController {
     public NguoiDangNhap dangNhap(@RequestBody DangNhapRequest yeuCau, HttpServletRequest request,
             HttpServletResponse response) {
         NguoiDangNhap nguoiDung = dangNhapService.dangNhap(yeuCau);
+        luuPhien(nguoiDung, request, response);
+        return nguoiDung;
+    }
 
-        // Đổi mã phiên khi đăng nhập, để mã phiên cũ không dùng được nữa
+    // Dùng khi đăng nhập và khi tự đổi mật khẩu
+    static void luuPhien(NguoiDangNhap nguoiDung, HttpServletRequest request, HttpServletResponse response) {
+        // Đổi mã phiên, để mã phiên cũ không dùng được nữa
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }
         SecurityContext phien = SecurityContextHolder.createEmptyContext();
         phien.setAuthentication(nguoiDung.taoXacThuc());
         SecurityContextHolder.setContext(phien);
-        luuPhien.saveContext(phien, request, response);
-        return nguoiDung;
+        NOI_LUU_PHIEN.saveContext(phien, request, response);
     }
 
     @PostMapping("/dang-xuat")

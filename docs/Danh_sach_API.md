@@ -42,6 +42,8 @@ Phạm vi: STT 5–14 của Kế hoạch code. Đổi API nào thì báo cả ha
 | 6 | `POST /api/nguoi-dung` | Tạo tài khoản | ADMIN | TV1 | TV5 |
 | 6 | `PUT /api/nguoi-dung/{ma}/vai-tro` | Gán vai trò | ADMIN | TV1 | TV5 |
 | 6 | `GET /api/phong-ban`, `GET /api/vai-tro` | Đổ vào ô chọn | ADMIN | TV1 | TV5 |
+| 6 | `PUT /api/toi/mat-khau` | Tự đổi mật khẩu của mình | Đã đăng nhập | TV1 | TV5 |
+| 6 | `PUT /api/nguoi-dung/{ma}/mat-khau` | Đặt lại mật khẩu cho người quên | ADMIN | TV1 | TV5 |
 | 7 | `GET /api/phong-hop`, `GET /api/phong-hop/{ma}` | Danh sách, chi tiết phòng | Đã đăng nhập | TV2 | TV4 |
 | 7 | `POST /api/phong-hop` | Thêm phòng | ADMIN | TV2 | TV4 |
 | 7 | `PUT /api/phong-hop/{ma}` | Sửa phòng | ADMIN | TV2 | TV4 |
@@ -88,6 +90,16 @@ Phạm vi: STT 5–14 của Kế hoạch code. Đổi API nào thì báo cả ha
 - `PUT /api/nguoi-dung/{ma}/vai-tro` gửi `{ "maVaiTro": 2 }`.
 - `GET /api/nguoi-dung` trả danh sách: `maNguoiDung, hoTen, email, soDienThoai, tenPhongBan, maVaiTro, tenVaiTro, trangThai`.
 - Email đã có: 409 `ND01`. Vai trò không có hoặc đã ngừng dùng: 400 `ND02`. Thiếu thông tin: 400 `ND03`.
+- Email, số điện thoại sai dạng, phòng ban không hợp lệ, mật khẩu ngắn hơn 8 ký tự hoặc quá dài: 400 `DL01`. Không tìm thấy người dùng khi gán vai trò: 404 `DL02`.
+- ADMIN không đổi được vai trò của chính mình: 409 `ND04`. Frontend nên ẩn nút đổi vai trò ở dòng của người đang đăng nhập.
+- Tạo xong trả 201. Tạo và gán vai trò đều trả về người dùng đó, cùng các trường như trong danh sách.
+- `GET /api/phong-ban` trả `maPhongBan, tenPhongBan`; `GET /api/vai-tro` trả `maVaiTro, tenVaiTro`. Chỉ gồm mục đang dùng.
+- `PUT /api/toi/mat-khau` gửi `{ "matKhauCu": "...", "matKhauMoi": "..." }`. Thành công trả 204. Sai mật khẩu hiện tại: 400 `ND05` (không phải 401, để không bị đưa về trang đăng nhập). Bỏ trống: 400 `ND03`. Mật khẩu mới giống mật khẩu hiện tại: 400 `ND07`.
+- Mật khẩu mới dưới 8 ký tự hoặc quá dài (cả hai API mật khẩu): 400 `DL01`.
+- Đổi mật khẩu xong: máy đang dùng vẫn đăng nhập, các máy khác bị đăng xuất. ADMIN đặt lại: người đó bị đăng xuất ở mọi máy. Lần gọi API tiếp theo ở máy bị đăng xuất trả 401 `Q01`.
+- `PUT /api/nguoi-dung/{ma}/mat-khau` gửi `{ "matKhauMoi": "..." }`. Thành công trả 204. ADMIN đặt mật khẩu tạm, gửi riêng cho người dùng để họ tự đổi lại. Không tìm thấy người dùng: 404 `DL02`.
+- ADMIN không đặt lại được mật khẩu của chính mình, phải dùng API đổi mật khẩu: 409 `ND06`. Frontend nên ẩn nút đặt lại ở dòng của người đang đăng nhập.
+- Trang đăng nhập ghi "Quên mật khẩu? Liên hệ quản trị viên". Chưa có đặt lại qua email.
 
 ### STT 7 – Phòng họp (UC14, UC17)
 
@@ -181,6 +193,10 @@ Check-in và check-out cùng gửi `{ "maQrCheckin": "QR-..." }`.
 | HT01 | 500 | Lỗi chung: hệ thống gặp lỗi |
 | DN01 / DN02 / DN03 | 401 / 403 / 400 | Sai email hoặc mật khẩu / tài khoản bị khóa / bỏ trống |
 | ND01 / ND02 / ND03 | 409 / 400 / 400 | Email đã có / vai trò không hợp lệ / thiếu thông tin |
+| ND04 | 409 | Không được đổi vai trò của chính mình |
+| ND05 | 400 | Mật khẩu hiện tại không đúng |
+| ND06 | 409 | Không được đặt lại mật khẩu của chính mình |
+| ND07 | 400 | Mật khẩu mới giống mật khẩu hiện tại |
 | PH01 / PH02 | 409 / 400 | Tên phòng đã có / thông tin phòng không hợp lệ |
 | PH03 | 409 | Phòng còn lượt đặt sắp tới, không ngừng sử dụng được |
 | PT01 | 400 | Điều kiện tìm phòng trống không hợp lệ |
@@ -208,7 +224,7 @@ DN, ND, PH, PT, CH, DD là mã đề xuất mới. DP có sẵn trong Stored Pro
 
 | Đường dẫn | Trang | API dùng | Người làm |
 |---|---|---|---|
-| (khung chung) | Đầu trang, menu theo vai trò, bảng, form, ô báo lỗi | `/toi`, `/dang-xuat` | TV4 làm khung, TV5 nối đăng nhập |
+| (khung chung) | Đầu trang, menu theo vai trò, bảng, form, ô báo lỗi | `/toi`, `/dang-xuat`, `/toi/mat-khau` | TV4 làm khung, TV5 nối đăng nhập |
 | `/dang-nhap` | Đăng nhập | `/dang-nhap` | TV5 |
 | `/` | Cuộc họp của tôi | `/cuoc-hop` | TV5 |
 | `/cuoc-hop/tao` | Tạo lịch họp | `/nhan-vien`, `/kiem-tra-trung-lich`, `/cuoc-hop` | TV5 |
