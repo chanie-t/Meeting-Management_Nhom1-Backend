@@ -15,8 +15,10 @@ public class NguoiThamDu {
     @JoinColumn(name = "ma_cuoc_hop", nullable = false)
     private CuocHop cuocHop;
 
-    // maNguoiDung đã nằm trong khóa ghép.
-    // Bổ sung quan hệ NguoiDung sau khi TV2 hoàn thành.
+    @MapsId("maNguoiDung")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ma_nguoi_dung", nullable = false)
+    private NguoiDung nguoiDung;
 
     @Column(name = "vai_tro_hop", nullable = false, length = 20)
     private String vaiTroHop = "THANH_VIEN";
@@ -56,6 +58,14 @@ public class NguoiThamDu {
 
     public void setCuocHop(CuocHop cuocHop) {
         this.cuocHop = cuocHop;
+    }
+
+    public NguoiDung getNguoiDung() {
+        return nguoiDung;
+    }
+
+    public void setNguoiDung(NguoiDung nguoiDung) {
+        this.nguoiDung = nguoiDung;
     }
 
     public String getVaiTroHop() {

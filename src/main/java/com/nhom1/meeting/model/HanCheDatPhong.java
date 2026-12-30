@@ -15,6 +15,11 @@ public class HanCheDatPhong {
     @JoinColumn(name = "ma_phong", nullable = false)
     private PhongHop phongHop;
 
+    @MapsId("maNguoiDung")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ma_nguoi_dung", nullable = false)
+    private NguoiDung nguoiDung;
+
     @Column(name = "ly_do", length = 500)
     private String lyDo;
 
@@ -40,6 +45,14 @@ public class HanCheDatPhong {
 
     public void setPhongHop(PhongHop phongHop) {
         this.phongHop = phongHop;
+    }
+
+    public NguoiDung getNguoiDung() {
+        return nguoiDung;
+    }
+
+    public void setNguoiDung(NguoiDung nguoiDung) {
+        this.nguoiDung = nguoiDung;
     }
 
     public String getLyDo() {

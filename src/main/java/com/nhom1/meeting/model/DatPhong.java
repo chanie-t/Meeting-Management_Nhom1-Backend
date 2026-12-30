@@ -20,9 +20,9 @@ public class DatPhong {
     @JoinColumn(name = "ma_phong", nullable = false)
     private PhongHop phongHop;
 
-    // Tạm thời chờ TV2 hoàn thành Entity NguoiDung
-    @Column(name = "ma_nguoi_dat", nullable = false)
-    private Integer maNguoiDat;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ma_nguoi_dat", nullable = false)
+    private NguoiDung nguoiDat;
 
     @Column(name = "thoi_gian_nhan_phong", nullable = false)
     private LocalDateTime thoiGianNhanPhong;
@@ -64,12 +64,12 @@ public class DatPhong {
         this.phongHop = phongHop;
     }
 
-    public Integer getMaNguoiDat() {
-        return maNguoiDat;
+    public NguoiDung getNguoiDat() {
+        return nguoiDat;
     }
 
-    public void setMaNguoiDat(Integer maNguoiDat) {
-        this.maNguoiDat = maNguoiDat;
+    public void setNguoiDat(NguoiDung nguoiDat) {
+        this.nguoiDat = nguoiDat;
     }
 
     public LocalDateTime getThoiGianNhanPhong() {

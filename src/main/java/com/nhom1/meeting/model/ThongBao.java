@@ -12,9 +12,9 @@ public class ThongBao {
     @Column(name = "ma_thong_bao")
     private Integer maThongBao;
 
-    // Tạm thời chờ TV2 hoàn thành Entity NguoiDung
-    @Column(name = "ma_nguoi_nhan", nullable = false)
-    private Integer maNguoiNhan;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ma_nguoi_nhan", nullable = false)
+    private NguoiDung nguoiNhan;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "ma_cuoc_hop")
@@ -48,12 +48,12 @@ public class ThongBao {
         return maThongBao;
     }
 
-    public Integer getMaNguoiNhan() {
-        return maNguoiNhan;
+    public NguoiDung getNguoiNhan() {
+        return nguoiNhan;
     }
 
-    public void setMaNguoiNhan(Integer maNguoiNhan) {
-        this.maNguoiNhan = maNguoiNhan;
+    public void setNguoiNhan(NguoiDung nguoiNhan) {
+        this.nguoiNhan = nguoiNhan;
     }
 
     public CuocHop getCuocHop() {
