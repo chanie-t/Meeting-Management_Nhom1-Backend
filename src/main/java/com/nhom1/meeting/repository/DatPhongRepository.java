@@ -19,6 +19,9 @@ public interface DatPhongRepository
     Optional<DatPhong> phongDangDat(
             @Param("ma") Integer ma);
 
+    @Query("select d.cuocHop.maCuocHop from DatPhong d where d.maDatPhong = :ma")
+    Optional<Integer> timMaCuocHop(@Param("ma") Integer ma);
+
     boolean existsByPhongHop_MaPhongAndTrangThaiAndThoiGianTraPhongAfter(
             Integer maPhong,
             String trangThai,
