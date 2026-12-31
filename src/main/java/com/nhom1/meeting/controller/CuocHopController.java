@@ -77,4 +77,12 @@ public class CuocHopController {
             @RequestBody SuaCuocHopRequest yeuCau) {
         service.sua(toi.maNguoiDung(), ma, yeuCau);
     }
+
+    @PostMapping("/cuoc-hop/{ma}/huy")
+    @PreAuthorize("hasRole('NGUOI_DAT_LICH')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void huy(@AuthenticationPrincipal NguoiDangNhap toi, @PathVariable Integer ma,
+            @RequestBody HuyCuocHopRequest yeuCau) {
+        service.huy(toi.maNguoiDung(), ma, yeuCau);
+    }
 }

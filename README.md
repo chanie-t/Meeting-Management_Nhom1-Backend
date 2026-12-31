@@ -120,13 +120,13 @@ src/main/java/com/nhom1/meeting/
 └── exception/     Báo lỗi chung
 ```
 
-## Chạy kiểm thử lịch họp (STT 8, 10, 11) và điểm danh (STT 14)
+## Chạy kiểm thử lịch họp (STT 8, 10, 11, 13) và điểm danh (STT 14)
 
-`LichHopTests` và `DiemDanhTests` tự bỏ qua khi thiếu `STT8_MYSQL_PORT`. Thủ tục tạo họp tự COMMIT nên mỗi lần chạy cần một MySQL tạm riêng, có dữ liệu mẫu mới.
+`LichHopTests` và `DiemDanhTests` tự bỏ qua khi thiếu `STT8_MYSQL_PORT`. Các thủ tục tạo và hủy họp tự COMMIT nên mỗi lần chạy cần một MySQL tạm riêng, có dữ liệu mẫu mới.
 
 1. Tạo một instance MySQL 8 tạm trên máy, ví dụ cổng `3307`, thư mục dữ liệu có chứa `us373-` (ví dụ `us373-stt8/data`). Không dùng cổng 3306 hoặc database chung.
 2. Trong Workbench, kết nối đến instance tạm và chạy `SELECT @@port, @@datadir;` để kiểm tra đúng cổng và thư mục **trước khi nạp SQL**. File đầu tiên xóa dữ liệu cũ.
-3. Trên kết nối tạm, chạy lần lượt file 1, 2, 3 trong mục Tạo cơ sở dữ liệu ở trên, rồi `database/thu_tuc/sp_dat_phong_hop.sql`.
+3. Trên kết nối tạm, chạy lần lượt file 1, 2, 3 trong mục Tạo cơ sở dữ liệu ở trên, rồi `database/thu_tuc/sp_dat_phong_hop.sql` và `database/thu_tuc/sp_huy_cuoc_hop.sql`.
 4. Mở một terminal PowerShell mới tại thư mục backend. Thay cổng và tài khoản theo instance tạm. Chỉ nhập mật khẩu của MySQL tạm khi được hỏi.
 
 ```powershell
@@ -139,7 +139,7 @@ $env:SPRING_SQL_INIT_MODE = 'never'
 .\mvnw.cmd "-Dtest=LichHopTests,DiemDanhTests" clean test
 ```
 
-Kiểm tra `LichHopTests` có 18 test, `DiemDanhTests` có 5 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
+Kiểm tra `LichHopTests` có 24 test, `DiemDanhTests` có 5 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
 
 ## Quy ước làm việc
 

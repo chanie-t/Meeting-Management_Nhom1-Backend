@@ -34,16 +34,18 @@ public class CuocHopService {
     private final DatPhongRepository datPhong;
     private final ThongBaoRepository thongBao;
     private final DatPhongHopProcedure thuTuc;
+    private final HuyCuocHopProcedure thuTucHuy;
 
     public CuocHopService(CuocHopRepository hop, NguoiDungRepository nguoi,
             NguoiThamDuRepository thamDu, DatPhongRepository datPhong,
-            ThongBaoRepository thongBao, DatPhongHopProcedure thuTuc) {
+            ThongBaoRepository thongBao, DatPhongHopProcedure thuTuc, HuyCuocHopProcedure thuTucHuy) {
         this.hop = hop;
         this.nguoi = nguoi;
         this.thamDu = thamDu;
         this.datPhong = datPhong;
         this.thongBao = thongBao;
         this.thuTuc = thuTuc;
+        this.thuTucHuy = thuTucHuy;
     }
 
     public List<NhanVienResponse> timNhanVien(String tuKhoa) {
@@ -218,6 +220,19 @@ public class CuocHopService {
         // Hibernate lưu thay đổi trước khi chèn thông báo trong cùng giao dịch.
         thongBao.thongBaoCapNhat(ma, "Cập nhật cuộc họp: " + tieuDe,
                 "Lịch họp đã cập nhật, từ " + batDau.format(GIO_MOI_HOP) + " đến " + ketThuc.format(GIO_MOI_HOP) + ".");
+    }
+
+    // US40 quản lý toàn bộ giao dịch, kể cả khóa cuộc họp và kiểm tra người tạo.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void huy(Integer toi, Integer ma, HuyCuocHopRequest r) {
+        String lyDo = r.lyDoHuy();
+        if (lyDo == null || lyDo.isBlank()) {
+            throw new LoiNghiepVu(BAD_REQUEST, "CH04", "Vui lòng nhập lý do hủy cuộc họp");
+        }
+        if (lyDo.codePointCount(0, lyDo.length()) > 500) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DL01", "Lý do hủy không được vượt quá 500 ký tự");
+        }
+        thuTucHuy.huy(toi, ma, lyDo.strip());
     }
 
     private static void kiemTraGio(LocalDateTime batDau, LocalDateTime ketThuc) {
