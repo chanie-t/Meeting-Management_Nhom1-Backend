@@ -120,7 +120,7 @@ src/main/java/com/nhom1/meeting/
 └── exception/     Báo lỗi chung
 ```
 
-## Chạy kiểm thử lịch họp (STT 8)
+## Chạy kiểm thử lịch họp (STT 8 và 10)
 
 `LichHopTests` tự bỏ qua khi thiếu `STT8_MYSQL_PORT`. Thủ tục tạo họp tự COMMIT nên mỗi lần chạy cần một MySQL tạm riêng, có dữ liệu mẫu mới.
 
@@ -139,7 +139,7 @@ $env:SPRING_SQL_INIT_MODE = 'never'
 .\mvnw.cmd "-Dtest=LichHopTests" clean test
 ```
 
-Kiểm tra dòng `LichHopTests` có 7 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
+Kiểm tra dòng `LichHopTests` có 11 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
 
 ## Quy ước làm việc
 

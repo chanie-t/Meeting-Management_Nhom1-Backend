@@ -1,5 +1,6 @@
 package com.nhom1.meeting.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import com.nhom1.meeting.model.DatPhong;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,12 @@ public interface DatPhongRepository extends JpaRepository<DatPhong, Integer> {
         where d.cuocHop.maCuocHop = :ma and d.trangThai = 'DA_DAT'
         """)
     Optional<DatPhong> phongDangDat(@Param("ma") Integer ma);
+
+    @Query("""
+        select count(d) > 0 from DatPhong d
+        where d.phongHop.maPhong = :ma and d.trangThai = 'DA_DAT'
+          and :nhan < d.thoiGianTraPhong and :tra > d.thoiGianNhanPhong
+        """)
+    boolean trungGio(@Param("ma") Integer ma, @Param("nhan") LocalDateTime nhan,
+            @Param("tra") LocalDateTime tra);
 }

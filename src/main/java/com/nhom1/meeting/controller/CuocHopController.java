@@ -1,5 +1,6 @@
 package com.nhom1.meeting.controller;
 
+import com.nhom1.meeting.service.DatPhongService;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -16,7 +17,10 @@ import org.springframework.web.bind.annotation.*;
 public class CuocHopController {
     private final CuocHopService service;
 
-    public CuocHopController(CuocHopService service) {
+    private final DatPhongService datPhongService;
+
+    public CuocHopController(CuocHopService service, DatPhongService datPhongService) {
+        this.datPhongService = datPhongService;
         this.service = service;
     }
 
@@ -57,5 +61,11 @@ public class CuocHopController {
     public void moiThem(@AuthenticationPrincipal NguoiDangNhap toi, @PathVariable Integer ma,
             @RequestBody List<MoiNguoiThamDuRequest> ds) {
         service.moiThem(toi.maNguoiDung(), ma, ds);
+    }
+
+    @PostMapping("/cuoc-hop/{ma}/dat-phong")
+    public KetQuaDatPhong datPhong(@AuthenticationPrincipal NguoiDangNhap toi, @PathVariable Integer ma,
+            @RequestBody DatPhongKemRequest yeuCau) {
+        return datPhongService.dat(toi.maNguoiDung(), ma, yeuCau);
     }
 }

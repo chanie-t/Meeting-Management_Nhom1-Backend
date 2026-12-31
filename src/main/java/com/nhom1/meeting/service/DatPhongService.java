@@ -1,0 +1,78 @@
+package com.nhom1.meeting.service;
+
+import com.nhom1.meeting.dto.DatPhongKemRequest;
+import com.nhom1.meeting.dto.KetQuaDatPhong;
+import com.nhom1.meeting.exception.LoiNghiepVu;
+import com.nhom1.meeting.model.DatPhong;
+import com.nhom1.meeting.model.HanCheDatPhongId;
+import com.nhom1.meeting.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+public class DatPhongService {
+    private final PhongHopRepository phong;
+    private final CuocHopRepository hop;
+    private final DatPhongRepository datPhong;
+    private final HanCheDatPhongRepository hanChe;
+    private final NguoiThamDuRepository thamDu;
+
+    public DatPhongService(PhongHopRepository phong, CuocHopRepository hop,
+            DatPhongRepository datPhong, HanCheDatPhongRepository hanChe, NguoiThamDuRepository thamDu) {
+        this.phong = phong;
+        this.hop = hop;
+        this.datPhong = datPhong;
+        this.hanChe = hanChe;
+        this.thamDu = thamDu;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public KetQuaDatPhong dat(Integer toi, Integer ma, DatPhongKemRequest r) {
+        var nhan = r.thoiGianNhanPhong();
+        var tra = r.thoiGianTraPhong();
+        if (r.maPhong() == null || nhan == null || tra == null) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DP06", "Vui lòng chọn phòng và nhập đủ giờ nhận, trả");
+        }
+        // Khóa phòng như US39, rồi khóa cuộc họp để ngăn đặt hai phòng khác nhau cho cùng một cuộc họp.
+        var p = phong.khoaDeDat(r.maPhong());
+        var h = hop.khoaDeMoi(ma).orElseThrow(() ->
+                new LoiNghiepVu(NOT_FOUND, "DL02", "Không tìm thấy cuộc họp"));
+        if (!toi.equals(h.getNguoiTao().getMaNguoiDung())) {
+            throw new LoiNghiepVu(FORBIDDEN, "CH01", "Bạn không phải người tạo cuộc họp");
+        }
+        if (!"DA_LEN_LICH".equals(h.getTrangThai())) {
+            throw new LoiNghiepVu(CONFLICT, "CH02", "Cuộc họp không còn ở trạng thái cho phép");
+        }
+        if (datPhong.phongDangDat(ma).isPresent()) {
+            throw new LoiNghiepVu(CONFLICT, "CH09", "Cuộc họp đã có phòng, cần hủy phòng cũ trước");
+        }
+        if (hanChe.existsById(new HanCheDatPhongId(toi, r.maPhong()))) {
+            throw new LoiNghiepVu(FORBIDDEN, "DP07", "Bạn không được phép đặt phòng họp này");
+        }
+        if (p.isEmpty() || !"HOAT_DONG".equals(p.get().getTrangThai())) {
+            throw new LoiNghiepVu(CONFLICT, "DP08", "Phòng không tồn tại hoặc không hoạt động");
+        }
+        if (thamDu.countByIdMaCuocHop(ma) > p.get().getSucChua()) {
+            throw new LoiNghiepVu(CONFLICT, "DP09", "Phòng không đủ sức chứa");
+        }
+        if (datPhong.trungGio(r.maPhong(), nhan, tra)) {
+            throw new LoiNghiepVu(CONFLICT, "DP10", "Phòng họp đã được đặt trong khung giờ này");
+        }
+        if (!tra.isAfter(nhan)) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DP11", "Giờ trả phòng phải sau giờ nhận");
+        }
+        if (nhan.isAfter(h.getThoiGianBatDau()) || tra.isBefore(h.getThoiGianKetThuc())) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DP12", "Thời gian đặt phòng phải bao trọn cuộc họp");
+        }
+        var d = new DatPhong();
+        d.setCuocHop(h);
+        d.setPhongHop(p.get());
+        d.setNguoiDat(h.getNguoiTao());
+        d.setThoiGianNhanPhong(nhan);
+        d.setThoiGianTraPhong(tra);
+        return new KetQuaDatPhong(datPhong.save(d).getMaDatPhong());
+    }
+}
