@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.nhom1.meeting.dto.*;
@@ -94,14 +95,7 @@ public class CuocHopService {
     // US39 tự START TRANSACTION, COMMIT hoặc ROLLBACK trên kết nối riêng.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public TaoCuocHopResponse tao(Integer toi, TaoCuocHopRequest r) {
-        if (r.tieuDe() == null || r.tieuDe().isBlank() || r.tieuDe().length() > 255) {
-            throw new LoiNghiepVu(BAD_REQUEST, "DP01", "Tiêu đề cần từ 1 đến 255 ký tự");
-        }
-        String noiDung = r.noiDung();
-        if (noiDung != null && noiDung.codePointCount(0, noiDung.length()) > DO_DAI_NOI_DUNG_TOI_DA) {
-            throw new LoiNghiepVu(BAD_REQUEST, "DL01",
-                    "Nội dung cuộc họp không được vượt quá " + DO_DAI_NOI_DUNG_TOI_DA + " ký tự");
-        }
+        kiemTraTieuDeVaNoiDung(r.tieuDe(), r.noiDung());
         kiemTraGio(r.thoiGianBatDau(), r.thoiGianKetThuc());
         if (r.thoiGianBatDau().isBefore(LocalDateTime.now(GIO_VN))) {
             throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ bắt đầu đã qua");
@@ -171,6 +165,59 @@ public class CuocHopService {
             tb.setNoiDung("Bạn được mời tham dự cuộc họp lúc " + h.getThoiGianBatDau().format(GIO_MOI_HOP) + ".");
             thongBao.save(tb);
         }
+    }
+
+    private static void kiemTraTieuDeVaNoiDung(String tieuDe, String noiDung) {
+        if (tieuDe == null || tieuDe.isBlank() || tieuDe.length() > 255) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DP01", "Tiêu đề cần từ 1 đến 255 ký tự");
+        }
+        if (noiDung != null && noiDung.codePointCount(0, noiDung.length()) > DO_DAI_NOI_DUNG_TOI_DA) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DL01",
+                    "Nội dung cuộc họp không được vượt quá " + DO_DAI_NOI_DUNG_TOI_DA + " ký tự");
+        }
+    }
+
+    @Transactional
+    public void sua(Integer toi, Integer ma, SuaCuocHopRequest r) {
+        // Dùng cùng khóa với thao tác mời người và đặt phòng.
+        CuocHop h = hop.khoaDeMoi(ma).orElseThrow(CuocHopService::khongTimThay);
+        kiemTraChu(h, toi);
+        if (!"DA_LEN_LICH".equals(h.getTrangThai())) {
+            throw new LoiNghiepVu(CONFLICT, "CH02", "Cuộc họp không còn ở trạng thái cho phép");
+        }
+        var hienTai = LocalDateTime.now(GIO_VN);
+        if (!h.getThoiGianBatDau().isAfter(hienTai)) {
+            throw new LoiNghiepVu(CONFLICT, "CH03", "Đã đến giờ họp");
+        }
+        kiemTraTieuDeVaNoiDung(r.tieuDe(), r.noiDung());
+        var batDau = r.thoiGianBatDau();
+        var ketThuc = r.thoiGianKetThuc();
+        kiemTraGio(batDau, ketThuc);
+        if (!batDau.isAfter(hienTai)) {
+            throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ bắt đầu đã qua");
+        }
+        if (batDau.getNano() != 0 || ketThuc.getNano() != 0) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DL01", "Vui lòng nhập thời gian đến đơn vị giây");
+        }
+        boolean doiGio = !batDau.equals(h.getThoiGianBatDau()) || !ketThuc.equals(h.getThoiGianKetThuc());
+        if (doiGio) {
+            datPhong.phongDangDat(ma).ifPresent(d -> {
+                if (batDau.isBefore(d.getThoiGianNhanPhong()) || ketThuc.isAfter(d.getThoiGianTraPhong())) {
+                    throw new LoiNghiepVu(CONFLICT, "CH06", "Giờ họp mới vượt khỏi giờ nhận – trả phòng");
+                }
+            });
+        }
+        String tieuDe = r.tieuDe().strip();
+        if (!doiGio && tieuDe.equals(h.getTieuDe()) && Objects.equals(r.noiDung(), h.getNoiDung())) {
+            return;
+        }
+        h.setTieuDe(tieuDe);
+        h.setNoiDung(r.noiDung());
+        h.setThoiGianBatDau(batDau);
+        h.setThoiGianKetThuc(ketThuc);
+        // Hibernate lưu thay đổi trước khi chèn thông báo trong cùng giao dịch.
+        thongBao.thongBaoCapNhat(ma, "Cập nhật cuộc họp: " + tieuDe,
+                "Lịch họp đã cập nhật, từ " + batDau.format(GIO_MOI_HOP) + " đến " + ketThuc.format(GIO_MOI_HOP) + ".");
     }
 
     private static void kiemTraGio(LocalDateTime batDau, LocalDateTime ketThuc) {
