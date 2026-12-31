@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
-// Chỉ chạy với MySQL tạm đã nạp US37. Thủ tục tạo cuộc họp tự COMMIT.
+// Chỉ chạy với MySQL tạm đã nạp US37. Các thủ tục tạo và hủy cuộc họp tự COMMIT.
 @SpringBootTest(properties = {"ADMIN_EMAIL=", "ADMIN_PASSWORD="})
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "STT8_MYSQL_PORT", matches = "[0-9]+")
@@ -356,5 +356,101 @@ class LichHopTests {
         sql.update("update cuoc_hop set trang_thai='DA_HUY', ly_do_huy='Kiem thu' where ma_cuoc_hop=?", ma);
         sua(4, ma, body).andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
         assertEquals(0, soThongBaoCapNhat(ma));
+    }
+
+    private ResultActions huy(int toi, int ma, String lyDo) throws Exception {
+        return gui(toi, "/" + ma + "/huy", json.writeValueAsString(java.util.Map.of("lyDoHuy", lyDo)));
+    }
+
+    private int soThongBaoHuy(int ma) {
+        return sql.queryForObject("select count(*) from thong_bao where ma_cuoc_hop=? and loai_thong_bao='HUY_HOP'",
+                Integer.class, ma);
+    }
+
+    @Test
+    void huyTraPhongThietBiVaBaoChoNguoiThamDu() throws Exception {
+        int ma = tao();
+        dat(4, ma, 7, "08:45", "10:15").andExpect(status().isOk());
+        sql.update("""
+                insert into dat_thiet_bi(ma_cuoc_hop, ma_thiet_bi, trang_thai)
+                values (?,1,'DA_DAT'), (?,2,'DANG_SU_DUNG'), (?,3,'DA_TRA')
+                """, ma, ma, ma);
+        huy(4, ma, "  Đổi kế hoạch  ").andExpect(status().isNoContent());
+        mvc.perform(get("/api/cuoc-hop/{ma}", ma).with(phien(15)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.trangThai").value("DA_HUY"))
+                .andExpect(jsonPath("$.lyDoHuy").value("Đổi kế hoạch"));
+        assertEquals("DA_HUY", sql.queryForObject("select trang_thai from dat_phong where ma_cuoc_hop=?", String.class, ma));
+        assertEquals("DA_HUY,DA_HUY,DA_TRA", sql.queryForObject("""
+                select group_concat(trang_thai order by ma_thiet_bi) from dat_thiet_bi where ma_cuoc_hop=?
+                """, String.class, ma));
+        assertEquals("4,15,16", sql.queryForObject("""
+                select group_concat(ma_nguoi_nhan order by ma_nguoi_nhan) from thong_bao
+                where ma_cuoc_hop=? and loai_thong_bao='HUY_HOP'
+                """, String.class, ma));
+        dat(4, tao(), 7, "08:45", "10:15").andExpect(status().isOk());
+    }
+
+    @Test
+    void huyKhongCoPhongVaKhongHuyHaiLan() throws Exception {
+        int ma = tao();
+        String lyDo = "ộ".repeat(500);
+        huy(4, ma, lyDo).andExpect(status().isNoContent());
+        huy(4, ma, "Hủy lần hai").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
+        assertEquals(lyDo, sql.queryForObject("select ly_do_huy from cuoc_hop where ma_cuoc_hop=?", String.class, ma));
+        assertEquals(3, soThongBaoHuy(ma));
+    }
+
+    @Test
+    void huyCanLyDoHopLe() throws Exception {
+        int ma = tao();
+        gui(4, "/" + ma + "/huy", "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("CH04"));
+        huy(4, ma, "  \t ").andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("CH04"));
+        huy(4, ma, "ộ".repeat(501)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DL01"));
+        assertEquals("DA_LEN_LICH", sql.queryForObject("select trang_thai from cuoc_hop where ma_cuoc_hop=?", String.class, ma));
+        assertEquals(0, soThongBaoHuy(ma));
+    }
+
+    @Test
+    void huyCanDungQuyenVaCsrf() throws Exception {
+        int ma = tao();
+        huy(5, ma, "Bận").andExpect(status().isForbidden()).andExpect(jsonPath("$.ma").value("CH01"));
+        huy(15, ma, "Bận").andExpect(status().isForbidden());
+        huy(4, 999999, "Bận").andExpect(status().isNotFound()).andExpect(jsonPath("$.ma").value("DL02"));
+        mvc.perform(post("/api/cuoc-hop/{ma}/huy", ma).with(phien(4))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"lyDoHuy":"Bận"}
+                    """)).andExpect(status().isForbidden());
+        assertEquals(0, soThongBaoHuy(ma));
+    }
+
+    @Test
+    void huyKhiDaDenGioHoacKetThuc() throws Exception {
+        int ma = tao();
+        sql.update("update cuoc_hop set thoi_gian_bat_dau=now() - interval 1 minute where ma_cuoc_hop=?", ma);
+        huy(4, ma, "Bận").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH03"));
+        sql.update("update cuoc_hop set trang_thai='HOAN_THANH' where ma_cuoc_hop=?", ma);
+        huy(4, ma, "Bận").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
+        assertEquals(0, soThongBaoHuy(ma));
+    }
+
+    @Test
+    void huyDongThoiChiThanhCongMotLan() throws Exception {
+        int ma = tao();
+        var cho = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<org.springframework.mock.web.MockHttpServletResponse> guiHuy = () -> {
+                cho.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return huy(4, ma, "Đổi lịch").andReturn().getResponse();
+            };
+            var a = pool.submit(guiHuy);
+            var b = pool.submit(guiHuy);
+            var mot = a.get();
+            var hai = b.get();
+            assertEquals(204, Math.min(mot.getStatus(), hai.getStatus()));
+            assertEquals(409, Math.max(mot.getStatus(), hai.getStatus()));
+            var loi = mot.getStatus() == 409 ? mot : hai;
+            assertEquals("CH02", json.readTree(loi.getContentAsByteArray()).get("ma").asText());
+        }
+        assertEquals(3, soThongBaoHuy(ma));
     }
 }
