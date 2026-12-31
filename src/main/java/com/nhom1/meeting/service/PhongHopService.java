@@ -9,10 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.nhom1.meeting.dto.PhongHopRequest;
 import com.nhom1.meeting.dto.PhongHopResponse;
+import com.nhom1.meeting.dto.PhongTrongResponse;
 import com.nhom1.meeting.exception.LoiNghiepVu;
 import com.nhom1.meeting.model.PhongHop;
 import com.nhom1.meeting.repository.DatPhongRepository;
 import com.nhom1.meeting.repository.PhongHopRepository;
+import com.nhom1.meeting.repository.PhongTrongProcedure;
 
 @Service
 @Transactional(readOnly = true)
@@ -20,15 +22,17 @@ public class PhongHopService {
 
     private final PhongHopRepository phongHopRepository;
     private final DatPhongRepository datPhongRepository;
+    private final PhongTrongProcedure phongTrongProcedure;
 
     public PhongHopService(
             PhongHopRepository phongHopRepository,
-            DatPhongRepository datPhongRepository) {
+            DatPhongRepository datPhongRepository,
+            PhongTrongProcedure phongTrongProcedure) {
         this.phongHopRepository = phongHopRepository;
         this.datPhongRepository = datPhongRepository;
+        this.phongTrongProcedure = phongTrongProcedure;
     }
 
-    // Danh sach phong hop
     public List<PhongHopResponse> danhSach() {
         return phongHopRepository.findAll()
                 .stream()
@@ -36,38 +40,36 @@ public class PhongHopService {
                 .toList();
     }
 
-    // Chi tiet phong hop
     public PhongHopResponse chiTiet(Integer maPhong) {
         return chuyenDoiResponse(timPhongHop(maPhong));
     }
 
-    // Tim phong trong theo thoi gian va so luong nguoi tham gia
-    public List<PhongHopResponse> timPhongTrong(
-            LocalDateTime thoiGianNhanPhong,
-            LocalDateTime thoiGianTraPhong,
-            Integer soNguoi) {
+    public List<PhongTrongResponse> timPhongTrong(
+            Integer maNguoiDung,
+            LocalDateTime gioNhan,
+            LocalDateTime gioTra,
+            Integer soNguoi,
+            String viTri) {
 
-        if (thoiGianNhanPhong == null
-                || thoiGianTraPhong == null
-                || !thoiGianNhanPhong.isBefore(thoiGianTraPhong)
-                || soNguoi == null
-                || soNguoi <= 0) {
+        if (maNguoiDung == null
+                || gioNhan == null
+                || gioTra == null
+                || !gioNhan.isBefore(gioTra)
+                || (soNguoi != null && soNguoi <= 0)) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
-                    "PH02",
-                    "Thoi gian hoac so nguoi tham gia khong hop le");
+                    "PT01",
+                    "Th\u1eddi gian ho\u1eb7c s\u1ed1 ng\u01b0\u1eddi tham gia kh\u00f4ng h\u1ee3p l\u1ec7");
         }
 
-        return phongHopRepository.timPhongTrong(
-                        thoiGianNhanPhong,
-                        thoiGianTraPhong,
-                        soNguoi)
-                .stream()
-                .map(this::chuyenDoiResponse)
-                .toList();
+        return phongTrongProcedure.timPhongTrong(
+                maNguoiDung,
+                gioNhan,
+                gioTra,
+                soNguoi,
+                viTri);
     }
 
-    // Tao phong hop
     @Transactional
     public PhongHopResponse tao(PhongHopRequest request) {
         kiemTraDuLieu(request);
@@ -78,7 +80,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "Ten phong hop da ton tai");
+                    "T\u00ean ph\u00f2ng h\u1ecdp \u0111\u00e3 t\u1ed3n t\u1ea1i");
         }
 
         PhongHop phongHop = new PhongHop();
@@ -93,7 +95,6 @@ public class PhongHopService {
                 phongHopRepository.saveAndFlush(phongHop));
     }
 
-    // Cap nhat phong hop
     @Transactional
     public PhongHopResponse capNhat(
             Integer maPhong,
@@ -115,7 +116,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "Ten phong hop da ton tai");
+                    "T\u00ean ph\u00f2ng h\u1ecdp \u0111\u00e3 t\u1ed3n t\u1ea1i");
         }
 
         if (ngungSuDung) {
@@ -133,7 +134,6 @@ public class PhongHopService {
                 phongHopRepository.saveAndFlush(phongHop));
     }
 
-    // Ngung su dung phong hop
     @Transactional
     public void ngungSuDung(Integer maPhong) {
         PhongHop phongHop = khoaPhongDeCapNhat(maPhong);
@@ -148,7 +148,6 @@ public class PhongHopService {
         phongHopRepository.saveAndFlush(phongHop);
     }
 
-    // Khoa phong truoc khi cap nhat trang thai
     private PhongHop khoaPhongDeCapNhat(Integer maPhong) {
         kiemTraMaPhong(maPhong);
 
@@ -156,10 +155,9 @@ public class PhongHopService {
                 .orElseThrow(() -> new LoiNghiepVu(
                         HttpStatus.NOT_FOUND,
                         "DL02",
-                        "Khong tim thay phong hop"));
+                        "Kh\u00f4ng t\u00ecm th\u1ea5y ph\u00f2ng h\u1ecdp"));
     }
 
-    // Kiem tra phong con luot dat chua ket thuc hay khong
     private void kiemTraConLuotDat(Integer maPhong) {
         boolean conLuotDat = datPhongRepository
                 .existsByPhongHop_MaPhongAndTrangThaiAndThoiGianTraPhongAfter(
@@ -171,11 +169,10 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH03",
-                    "Phong hop van con luot dat chua ket thuc, khong the ngung su dung");
+                    "Ph\u00f2ng h\u1ecdp v\u1eabn c\u00f2n l\u01b0\u1ee3t \u0111\u1eb7t ch\u01b0a k\u1ebft th\u00fac, kh\u00f4ng th\u1ec3 ng\u1eebng s\u1eed d\u1ee5ng");
         }
     }
 
-    // Kiem tra du lieu dau vao
     private void kiemTraDuLieu(PhongHopRequest request) {
         if (request == null
                 || request.tenPhong() == null
@@ -187,7 +184,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Thong tin phong hop khong hop le hoac con thieu");
+                    "Th\u00f4ng tin ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c c\u00f2n thi\u1ebfu");
         }
 
         if (request.tenPhong().trim().length() > 100
@@ -197,7 +194,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Thong tin phong hop vuot qua do dai cho phep");
+                    "Th\u00f4ng tin ph\u00f2ng h\u1ecdp v\u01b0\u1ee3t qu\u00e1 \u0111\u1ed9 d\u00e0i cho ph\u00e9p");
         }
 
         if (request.trangThai() != null
@@ -207,21 +204,19 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Trang thai phong hop khong hop le");
+                    "Tr\u1ea1ng th\u00e1i ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7");
         }
     }
 
-    // Kiem tra ma phong
     private void kiemTraMaPhong(Integer maPhong) {
         if (maPhong == null || maPhong <= 0) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Ma phong hop khong hop le");
+                    "M\u00e3 ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7");
         }
     }
 
-    // Tim phong hop theo ma
     private PhongHop timPhongHop(Integer maPhong) {
         kiemTraMaPhong(maPhong);
 
@@ -229,10 +224,9 @@ public class PhongHopService {
                 .orElseThrow(() -> new LoiNghiepVu(
                         HttpStatus.NOT_FOUND,
                         "DL02",
-                        "Khong tim thay phong hop"));
+                        "Kh\u00f4ng t\u00ecm th\u1ea5y ph\u00f2ng h\u1ecdp"));
     }
 
-    // Cap nhat thong tin phong hop
     private void capNhatThongTin(
             PhongHop phongHop,
             PhongHopRequest request) {
@@ -243,7 +237,6 @@ public class PhongHopService {
                 request.moTa() == null ? null : request.moTa().trim());
     }
 
-    // Chuyen doi sang DTO response
     private PhongHopResponse chuyenDoiResponse(PhongHop phongHop) {
         return new PhongHopResponse(
                 phongHop.getMaPhong(),

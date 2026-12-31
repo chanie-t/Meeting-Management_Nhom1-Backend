@@ -1,7 +1,5 @@
 package com.nhom1.meeting.repository;
 
-import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -21,26 +19,7 @@ public interface PhongHopRepository
     boolean existsByTenPhongAndMaPhongNot(
             String tenPhong, Integer maPhong);
 
-    // Tim phong trong theo thoi gian va so luong nguoi tham gia
-    @Query("""
-        SELECT p FROM PhongHop p
-        WHERE p.trangThai = 'HOAT_DONG'
-          AND p.sucChua >= :soNguoi
-          AND NOT EXISTS (
-              SELECT d FROM DatPhong d
-              WHERE d.phongHop = p
-                AND d.trangThai = 'DA_DAT'
-                AND d.thoiGianNhanPhong < :thoiGianTraPhong
-                AND d.thoiGianTraPhong > :thoiGianNhanPhong
-          )
-        """)
-    List<PhongHop> timPhongTrong(
-            @Param("thoiGianNhanPhong") LocalDateTime thoiGianNhanPhong,
-            @Param("thoiGianTraPhong") LocalDateTime thoiGianTraPhong,
-            @Param("soNguoi") Integer soNguoi
-    );
-
-    // Khoa phong khi xu ly dat phong
+    // Khoa phong khi xu ly cap nhat trang thai
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PhongHop p where p.maPhong = :ma")
     Optional<PhongHop> khoaDeDat(

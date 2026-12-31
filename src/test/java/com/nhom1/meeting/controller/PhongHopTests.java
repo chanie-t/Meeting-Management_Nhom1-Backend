@@ -26,6 +26,7 @@ import com.nhom1.meeting.config.SecurityConfig;
 import com.nhom1.meeting.model.PhongHop;
 import com.nhom1.meeting.repository.DatPhongRepository;
 import com.nhom1.meeting.repository.PhongHopRepository;
+import com.nhom1.meeting.repository.PhongTrongProcedure;
 import com.nhom1.meeting.service.DangNhapService;
 import com.nhom1.meeting.service.PhongHopService;
 
@@ -42,6 +43,9 @@ class PhongHopTests {
 
     @MockitoBean
     DatPhongRepository datPhongRepository;
+
+    @MockitoBean
+    PhongTrongProcedure phongTrongProcedure;
 
     @MockitoBean
     DangNhapService dangNhapService;
