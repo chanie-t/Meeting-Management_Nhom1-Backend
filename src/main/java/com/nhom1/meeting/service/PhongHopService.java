@@ -153,10 +153,17 @@ public class PhongHopService {
             phongHop.setTrangThai(request.trangThai().trim());
         }
 
-        return chuyenDoiResponse(
-                phongHopRepository.saveAndFlush(phongHop));
+        try {
+            return chuyenDoiResponse(
+                    phongHopRepository.saveAndFlush(phongHop));
+        } catch (DataIntegrityViolationException e) {
+            // Hai người cùng cập nhật thành một tên phòng: CSDL chặn người đến sau.
+            throw new LoiNghiepVu(
+                    HttpStatus.CONFLICT,
+                    "PH01",
+                    "Tên phòng họp đã tồn tại");
+        }
     }
-
     @Transactional
     public void ngungSuDung(Integer maPhong) {
         PhongHop phongHop = khoaPhongDeCapNhat(maPhong);
