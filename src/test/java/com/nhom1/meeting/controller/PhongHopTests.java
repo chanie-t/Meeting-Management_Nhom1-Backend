@@ -192,6 +192,36 @@ class PhongHopTests {
                 .andExpect(jsonPath("$.ma").value("PH01"));
     }
 
+    // 7. Trung ten phong khi cap nhat va luu CSDL tra PH01
+    @Test
+    void capNhatPhongTrungTenDoDongThoiTraPH01() throws Exception {
+        when(phongHopRepository.khoaDeDat(1))
+                .thenReturn(Optional.of(taoPhongHop()));
+
+        when(phongHopRepository.existsByTenPhongAndMaPhongNot(
+                "Phong hop B", 1))
+                .thenReturn(false);
+
+        when(phongHopRepository.saveAndFlush(any(PhongHop.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        String duLieu = """
+                {
+                    "tenPhong": "Phong hop B",
+                    "viTri": "Tang 2",
+                    "sucChua": 20,
+                    "moTa": "Phong hop tieu chuan",
+                    "trangThai": "HOAT_DONG"
+                }
+                """;
+
+        mvc.perform(put("/api/phong-hop/1")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(duLieu))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.ma").value("PH01"));
+    }
     // 7. Vi tri tim kiem dai hon 150 ky tu tra PT01
     @Test
     void viTriTimKiemQua150KyTuTraPT01() {

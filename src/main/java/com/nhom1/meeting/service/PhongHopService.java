@@ -1,6 +1,7 @@
 package com.nhom1.meeting.service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -128,9 +129,7 @@ public class PhongHopService {
         boolean ngungSuDung = request.trangThai() != null
                 && "NGUNG_SU_DUNG".equals(request.trangThai().trim());
 
-        PhongHop phongHop = ngungSuDung
-                ? khoaPhongDeCapNhat(maPhong)
-                : timPhongHop(maPhong);
+        PhongHop phongHop = khoaPhongDeCapNhat(maPhong);
 
         String tenPhong = request.tenPhong().trim();
 
@@ -153,10 +152,17 @@ public class PhongHopService {
             phongHop.setTrangThai(request.trangThai().trim());
         }
 
-        return chuyenDoiResponse(
-                phongHopRepository.saveAndFlush(phongHop));
+        try {
+            return chuyenDoiResponse(
+                    phongHopRepository.saveAndFlush(phongHop));
+        } catch (DataIntegrityViolationException e) {
+            // Hai người cùng cập nhật thành một tên phòng: CSDL chặn người đến sau.
+            throw new LoiNghiepVu(
+                    HttpStatus.CONFLICT,
+                    "PH01",
+                    "Tên phòng họp đã tồn tại");
+        }
     }
-
     @Transactional
     public void ngungSuDung(Integer maPhong) {
         PhongHop phongHop = khoaPhongDeCapNhat(maPhong);
@@ -186,7 +192,7 @@ public class PhongHopService {
                 .existsByPhongHop_MaPhongAndTrangThaiAndThoiGianTraPhongAfter(
                         maPhong,
                         "DA_DAT",
-                        LocalDateTime.now());
+                        LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
 
         if (conLuotDat) {
             throw new LoiNghiepVu(
