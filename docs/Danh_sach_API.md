@@ -179,10 +179,12 @@ Cả hai gửi `{ "lyDoHuy": "..." }`, tối đa 500 ký tự.
 
 ### STT 14 – Điểm danh (UC10, UC11, UC12)
 
-Check-in và check-out cùng gửi `{ "maQrCheckin": "QR-..." }`.
+Check-in và check-out cùng gửi `{ "maQrCheckin": "QR-..." }`. Trả về `{ "maCuocHop": 81, "tieuDe": "Họp tuần", "thoiGian": "2027-01-05T09:03:20" }`.
 
 - Mã QR chứa đường dẫn trang frontend `/diem-danh?ma=QR-...`. Chưa đăng nhập thì đăng nhập xong quay lại trang này.
-- Bảng điểm danh: `maNguoiDung, hoTen, vaiTroHop, thoiGianCheckin, thoiGianCheckout, trangThaiDiemDanh` (`CO_MAT, VANG, CHUA_DEN, TU_CHOI, CUOC_HOP_HUY`), đọc từ view `v_diem_danh` nối với `nguoi_dung`.
+- Check-in: trong 15 phút từ giờ bắt đầu. Check-out: đã check-in, trong 15 phút từ giờ kết thúc. Ngoài khoảng này: 409 `DD03`.
+- Bỏ trống mã QR: 400 `DL01`. Mã QR không đúng: 404 `DL02`. Không có trong danh sách tham dự: 403 `DD01`. Cuộc họp đã hủy, hoặc đã kết thúc khi check-in: 409 `CH02`.
+- Bảng điểm danh: `maNguoiDung, hoTen, vaiTroHop, thoiGianCheckin, thoiGianCheckout, trangThaiDiemDanh` (`CO_MAT, VANG, CHUA_DEN, TU_CHOI, CUOC_HOP_HUY`), đọc từ view `v_diem_danh` nối với `nguoi_dung`. Không phải người tạo: 403 `CH01`.
 
 ## 4. Bảng mã lỗi
 
