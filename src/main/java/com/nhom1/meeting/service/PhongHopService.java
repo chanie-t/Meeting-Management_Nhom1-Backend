@@ -1,6 +1,7 @@
 package com.nhom1.meeting.service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -128,9 +129,7 @@ public class PhongHopService {
         boolean ngungSuDung = request.trangThai() != null
                 && "NGUNG_SU_DUNG".equals(request.trangThai().trim());
 
-        PhongHop phongHop = ngungSuDung
-                ? khoaPhongDeCapNhat(maPhong)
-                : timPhongHop(maPhong);
+        PhongHop phongHop = khoaPhongDeCapNhat(maPhong);
 
         String tenPhong = request.tenPhong().trim();
 
@@ -193,7 +192,7 @@ public class PhongHopService {
                 .existsByPhongHop_MaPhongAndTrangThaiAndThoiGianTraPhongAfter(
                         maPhong,
                         "DA_DAT",
-                        LocalDateTime.now());
+                        LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
 
         if (conLuotDat) {
             throw new LoiNghiepVu(

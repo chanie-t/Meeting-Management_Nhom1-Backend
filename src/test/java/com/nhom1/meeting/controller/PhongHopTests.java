@@ -195,7 +195,7 @@ class PhongHopTests {
     // 7. Trung ten phong khi cap nhat va luu CSDL tra PH01
     @Test
     void capNhatPhongTrungTenDoDongThoiTraPH01() throws Exception {
-        when(phongHopRepository.findById(1))
+        when(phongHopRepository.khoaDeDat(1))
                 .thenReturn(Optional.of(taoPhongHop()));
 
         when(phongHopRepository.existsByTenPhongAndMaPhongNot(
