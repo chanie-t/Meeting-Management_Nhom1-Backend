@@ -64,6 +64,7 @@ public class CuocHopController {
     }
 
     @PostMapping("/cuoc-hop/{ma}/dat-phong")
+    @PreAuthorize("hasRole('NGUOI_DAT_LICH')")
     public KetQuaDatPhong datPhong(@AuthenticationPrincipal NguoiDangNhap toi, @PathVariable Integer ma,
             @RequestBody DatPhongKemRequest yeuCau) {
         return datPhongService.dat(toi.maNguoiDung(), ma, yeuCau);

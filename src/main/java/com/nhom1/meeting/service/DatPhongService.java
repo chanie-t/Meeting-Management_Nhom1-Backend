@@ -1,5 +1,8 @@
 package com.nhom1.meeting.service;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
 import com.nhom1.meeting.dto.DatPhongKemRequest;
 import com.nhom1.meeting.dto.KetQuaDatPhong;
 import com.nhom1.meeting.exception.LoiNghiepVu;
@@ -14,6 +17,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class DatPhongService {
+    private static final ZoneId GIO_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private final PhongHopRepository phong;
     private final CuocHopRepository hop;
     private final DatPhongRepository datPhong;
@@ -45,6 +49,9 @@ public class DatPhongService {
         }
         if (!"DA_LEN_LICH".equals(h.getTrangThai())) {
             throw new LoiNghiepVu(CONFLICT, "CH02", "Cuộc họp không còn ở trạng thái cho phép");
+        }
+        if (!h.getThoiGianBatDau().isAfter(LocalDateTime.now(GIO_VN))) {
+            throw new LoiNghiepVu(CONFLICT, "CH03", "Đã đến giờ họp");
         }
         if (datPhong.phongDangDat(ma).isPresent()) {
             throw new LoiNghiepVu(CONFLICT, "CH09", "Cuộc họp đã có phòng, cần hủy phòng cũ trước");
