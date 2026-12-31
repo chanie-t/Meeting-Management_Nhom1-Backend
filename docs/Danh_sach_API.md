@@ -139,6 +139,7 @@ Trả về `{ "maCuocHop": 81, "canhBao": null }`.
 - `datPhong` là `null`, hoặc `{ "maPhong": 5, "thoiGianNhanPhong": "...", "thoiGianTraPhong": "..." }` khi muốn đặt phòng luôn.
 - Backend gọi `sp_dat_phong_hop` (US39). Lỗi có dạng `DP10: nội dung`, backend tách phần trước dấu `:` thành `ma`.
 - Giờ bắt đầu đã qua: 400 `CH08`. `sp_dat_phong_hop` không chặn lỗi này nên Service kiểm tra trước khi gọi.
+- Khi tạo lịch kèm phòng, nếu giờ nhận phòng đã qua theo giờ Việt Nam thì trả 400 `CH08` "Giờ nhận phòng đã qua" trước khi gọi thủ tục.
 - `boQuaCuocHop`: để `null` khi tạo mới; khi sửa lịch thì gửi mã cuộc họp đang sửa để nó không báo trùng với chính nó.
 - `GET /api/nhan-vien` chỉ trả người có tài khoản đang hoạt động: `maNguoiDung, hoTen, email, tenPhongBan`.
 - `GET /api/cuoc-hop` trả cuộc họp tôi tạo hoặc được mời: `maCuocHop, tieuDe, thoiGianBatDau, thoiGianKetThuc, trangThai, laNguoiTao, tenPhong`.
@@ -159,6 +160,7 @@ Gửi: `{ "maPhong": 5, "thoiGianNhanPhong": "2027-01-05T08:45:00", "thoiGianTra
 
 - `sp_dat_phong_hop` luôn tạo cuộc họp mới nên **không dùng được ở đây**. TV3 viết riêng bằng Java, trong 1 transaction, khóa dòng `phong_hop` trước khi kiểm tra.
 - Kiểm tra cùng thứ tự và dùng lại mã lỗi DP06–DP12.
+- Nếu cuộc họp chưa bắt đầu nhưng giờ nhận phòng đã qua theo giờ Việt Nam thì trả 400 `CH08` "Giờ nhận phòng đã qua".
 - Mỗi cuộc họp chỉ giữ một phòng. Đang có lượt đặt `DA_DAT`: 409 `CH09`. Muốn đổi phòng thì hủy phòng cũ (STT 12) rồi đặt lại.
 - Frontend: `datPhong` khác `null` thì hiện nút Hủy phòng, không hiện nút Đặt phòng.
 
@@ -209,7 +211,7 @@ Check-in và check-out cùng gửi `{ "maQrCheckin": "QR-..." }`. Trả về `{ 
 | CH05 | 409 | Người này đã có trong cuộc họp |
 | CH06 | 409 | Giờ họp mới vượt khỏi giờ nhận – trả phòng |
 | CH07 | 409 | Lượt đặt phòng này đã hủy |
-| CH08 | 400 | Giờ bắt đầu đã qua |
+| CH08 | 400 | Giờ bắt đầu đã qua / Giờ nhận phòng đã qua (tạo lịch kèm phòng hoặc đặt phòng cho cuộc họp đã tạo) |
 | CH09 | 409 | Cuộc họp đã có phòng, cần hủy phòng cũ trước |
 | DD01 | 403 | Không có trong danh sách tham dự |
 | DD02 | 403 | Đã từ chối lời mời nên không được check-in |

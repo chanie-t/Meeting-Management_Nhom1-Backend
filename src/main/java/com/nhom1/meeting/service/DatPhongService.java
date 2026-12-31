@@ -51,8 +51,12 @@ public class DatPhongService {
         if (!"DA_LEN_LICH".equals(h.getTrangThai())) {
             throw new LoiNghiepVu(CONFLICT, "CH02", "Cuộc họp không còn ở trạng thái cho phép");
         }
-        if (!h.getThoiGianBatDau().isAfter(LocalDateTime.now(GIO_VN))) {
+        var hienTai = LocalDateTime.now(GIO_VN);
+        if (!h.getThoiGianBatDau().isAfter(hienTai)) {
             throw new LoiNghiepVu(CONFLICT, "CH03", "Đã đến giờ họp");
+        }
+        if (nhan.isBefore(hienTai)) {
+            throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ nhận phòng đã qua");
         }
         if (datPhong.phongDangDat(ma).isPresent()) {
             throw new LoiNghiepVu(CONFLICT, "CH09", "Cuộc họp đã có phòng, cần hủy phòng cũ trước");

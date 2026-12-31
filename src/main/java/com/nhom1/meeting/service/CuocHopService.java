@@ -99,12 +99,16 @@ public class CuocHopService {
     public TaoCuocHopResponse tao(Integer toi, TaoCuocHopRequest r) {
         kiemTraTieuDeVaNoiDung(r.tieuDe(), r.noiDung());
         kiemTraGio(r.thoiGianBatDau(), r.thoiGianKetThuc());
-        if (r.thoiGianBatDau().isBefore(LocalDateTime.now(GIO_VN))) {
+        var hienTai = LocalDateTime.now(GIO_VN);
+        if (r.thoiGianBatDau().isBefore(hienTai)) {
             throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ bắt đầu đã qua");
         }
         var p = r.datPhong();
         if (p != null && (p.maPhong() == null || p.thoiGianNhanPhong() == null || p.thoiGianTraPhong() == null)) {
             throw new LoiNghiepVu(BAD_REQUEST, "DP06", "Vui lòng chọn phòng và nhập đủ giờ nhận, trả");
+        }
+        if (p != null && p.thoiGianNhanPhong().isBefore(hienTai)) {
+            throw new LoiNghiepVu(BAD_REQUEST, "CH08", "Giờ nhận phòng đã qua");
         }
         if (r.dsNguoiMoi() != null && r.dsNguoiMoi().stream().anyMatch(id -> id == null || id <= 0)) {
             throw saiDanhSach();
