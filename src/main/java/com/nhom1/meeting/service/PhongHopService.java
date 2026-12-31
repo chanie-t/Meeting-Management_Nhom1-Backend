@@ -42,6 +42,32 @@ public class PhongHopService {
         return chuyenDoiResponse(timPhongHop(maPhong));
     }
 
+    // Tim phong trong theo thoi gian va so luong nguoi tham gia
+    public List<PhongHopResponse> timPhongTrong(
+            LocalDateTime thoiGianNhanPhong,
+            LocalDateTime thoiGianTraPhong,
+            Integer soNguoi) {
+
+        if (thoiGianNhanPhong == null
+                || thoiGianTraPhong == null
+                || !thoiGianNhanPhong.isBefore(thoiGianTraPhong)
+                || soNguoi == null
+                || soNguoi <= 0) {
+            throw new LoiNghiepVu(
+                    HttpStatus.BAD_REQUEST,
+                    "PH02",
+                    "Thời gian hoặc số người tìm kiếm không hợp lệ");
+        }
+
+        return phongHopRepository.timPhongTrong(
+                        thoiGianNhanPhong,
+                        thoiGianTraPhong,
+                        soNguoi)
+                .stream()
+                .map(this::chuyenDoiResponse)
+                .toList();
+    }
+
     // Them phong hop
     @Transactional
     public PhongHopResponse tao(PhongHopRequest request) {
