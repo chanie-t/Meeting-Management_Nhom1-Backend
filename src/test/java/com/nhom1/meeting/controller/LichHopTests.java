@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
@@ -267,5 +268,93 @@ class LichHopTests {
         int ma = tao();
         sql.update("update cuoc_hop set trang_thai='DA_HUY', ly_do_huy='Kiem thu' where ma_cuoc_hop=?", ma);
         dat(4, ma, 2, "09:00", "10:00").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
+    }
+
+    private String lichMoi(String tu, String den) {
+        return """
+                {"tieuDe":"Họp đã sửa","noiDung":"Tiến độ","thoiGianBatDau":"%sT%s:00","thoiGianKetThuc":"%sT%s:00"}
+                """.formatted(ngay, tu, ngay, den);
+    }
+
+    private ResultActions sua(int toi, int ma, String body) throws Exception {
+        return mvc.perform(put("/api/cuoc-hop/{ma}", ma).with(phien(toi)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private int soThongBaoCapNhat(int ma) {
+        return sql.queryForObject("select count(*) from thong_bao where ma_cuoc_hop=? and loai_thong_bao='CAP_NHAT'",
+                Integer.class, ma);
+    }
+
+    @Test
+    void suaVaGuiThongBaoMotLan() throws Exception {
+        int ma = tao();
+        String body = lichMoi("09:30", "10:30");
+        sua(4, ma, body).andExpect(status().isNoContent());
+        mvc.perform(get("/api/cuoc-hop/{ma}", ma).with(phien(15)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tieuDe").value("Họp đã sửa"))
+                .andExpect(jsonPath("$.noiDung").value("Tiến độ"))
+                .andExpect(jsonPath("$.thoiGianBatDau").value(ngay + "T09:30:00"))
+                .andExpect(jsonPath("$.thoiGianKetThuc").value(ngay + "T10:30:00"));
+        sua(4, ma, body).andExpect(status().isNoContent());
+        assertEquals(3, soThongBaoCapNhat(ma));
+        assertEquals(3, sql.queryForObject("""
+                select count(distinct ma_nguoi_nhan) from thong_bao
+                where ma_cuoc_hop=? and loai_thong_bao='CAP_NHAT' and ma_nguoi_nhan in (4,15,16)
+                """, Integer.class, ma));
+    }
+
+    @Test
+    void suaTrongKhoangDatPhong() throws Exception {
+        int ma = tao();
+        dat(4, ma, 2, "08:45", "10:15").andExpect(status().isOk());
+        for (String body : new String[]{lichMoi("08:44", "10:00"), lichMoi("09:00", "10:16")}) {
+            sua(4, ma, body).andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH06"));
+        }
+        assertEquals(0, soThongBaoCapNhat(ma));
+        mvc.perform(get("/api/cuoc-hop/{ma}", ma).with(phien(4)))
+                .andExpect(jsonPath("$.thoiGianBatDau").value(ngay + "T09:00:00"));
+        sua(4, ma, lichMoi("08:45", "10:15")).andExpect(status().isNoContent());
+        assertEquals(3, soThongBaoCapNhat(ma));
+    }
+
+    @Test
+    void suaDungQuyenVaCsrf() throws Exception {
+        int ma = tao();
+        String body = lichMoi("09:00", "10:00");
+        sua(5, ma, body).andExpect(status().isForbidden()).andExpect(jsonPath("$.ma").value("CH01"));
+        sua(15, ma, body).andExpect(status().isForbidden());
+        sua(4, 999999, body).andExpect(status().isNotFound()).andExpect(jsonPath("$.ma").value("DL02"));
+        mvc.perform(put("/api/cuoc-hop/{ma}", ma).with(phien(4)).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isForbidden());
+        assertEquals(0, soThongBaoCapNhat(ma));
+        sua(4, ma, body).andExpect(status().isNoContent());
+        assertEquals(3, soThongBaoCapNhat(ma));
+    }
+
+    @Test
+    void tuChoiSuaDuLieuSai() throws Exception {
+        int ma = tao();
+        String body = lichMoi("09:00", "10:00");
+        sua(4, ma, body.replace(ngay, "2020-01-01"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("CH08"));
+        sua(4, ma, lichMoi("10:00", "10:00"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DP02"));
+        sua(4, ma, body.replace("Họp đã sửa", " "))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DP01"));
+        sua(4, ma, body.replace("Tiến độ", "ộ".repeat(5001)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DL01"));
+        assertEquals(0, soThongBaoCapNhat(ma));
+    }
+
+    @Test
+    void tuChoiSuaKhiDaDenGioHoacDaHuy() throws Exception {
+        int ma = tao();
+        String body = lichMoi("09:00", "10:00");
+        sql.update("update cuoc_hop set thoi_gian_bat_dau='2020-01-01 09:00:00' where ma_cuoc_hop=?", ma);
+        sua(4, ma, body).andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH03"));
+        sql.update("update cuoc_hop set trang_thai='DA_HUY', ly_do_huy='Kiem thu' where ma_cuoc_hop=?", ma);
+        sua(4, ma, body).andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
+        assertEquals(0, soThongBaoCapNhat(ma));
     }
 }

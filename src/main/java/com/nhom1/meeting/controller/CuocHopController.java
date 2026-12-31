@@ -69,4 +69,12 @@ public class CuocHopController {
             @RequestBody DatPhongKemRequest yeuCau) {
         return datPhongService.dat(toi.maNguoiDung(), ma, yeuCau);
     }
+
+    @PutMapping("/cuoc-hop/{ma}")
+    @PreAuthorize("hasRole('NGUOI_DAT_LICH')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sua(@AuthenticationPrincipal NguoiDangNhap toi, @PathVariable Integer ma,
+            @RequestBody SuaCuocHopRequest yeuCau) {
+        service.sua(toi.maNguoiDung(), ma, yeuCau);
+    }
 }
