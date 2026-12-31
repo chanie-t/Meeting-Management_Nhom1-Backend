@@ -140,7 +140,7 @@ $env:SPRING_SQL_INIT_MODE = 'never'
 .\mvnw.cmd "-Dtest=LichHopTests,DiemDanhTests,HuyDatPhongTests" clean test
 ```
 
-Kiểm tra `LichHopTests` có 24 test, `DiemDanhTests` có 5 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
+Kiểm tra `LichHopTests` có 26 test, `DiemDanhTests` có 5 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
 
 ## Quy ước làm việc
 

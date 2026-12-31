@@ -209,6 +209,35 @@ class LichHopTests {
     }
 
     @Test
+    void tuChoiDatPhongKhiGioNhanDaQua() throws Exception {
+        int ma = tao();
+        gui(4, "/" + ma + "/dat-phong", phongCoGioNhanDaQua())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.ma").value("CH08"))
+                .andExpect(jsonPath("$.thongBao").value("Giờ nhận phòng đã qua"));
+        assertEquals(0, sql.queryForObject("select count(*) from dat_phong where ma_cuoc_hop=?", Integer.class, ma));
+    }
+
+    @Test
+    void tuChoiTaoLichKemPhongKhiGioNhanDaQua() throws Exception {
+        int soHop = sql.queryForObject("select count(*) from cuoc_hop", Integer.class);
+        int soDat = sql.queryForObject("select count(*) from dat_phong", Integer.class);
+        gui(4, "", yeuCau(phongCoGioNhanDaQua()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.ma").value("CH08"))
+                .andExpect(jsonPath("$.thongBao").value("Giờ nhận phòng đã qua"));
+        assertEquals(soHop, sql.queryForObject("select count(*) from cuoc_hop", Integer.class));
+        assertEquals(soDat, sql.queryForObject("select count(*) from dat_phong", Integer.class));
+    }
+
+    private String phongCoGioNhanDaQua() {
+        var nhan = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(5).withNano(0);
+        return """
+                {"maPhong":2,"thoiGianNhanPhong":"%s","thoiGianTraPhong":"%sT10:00:00"}
+                """.formatted(nhan, ngay);
+    }
+
+    @Test
     void tuChoiDatPhongKhiDaDenGioHop() throws Exception {
         int ma = tao();
         var batDau = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(1).withNano(0);
