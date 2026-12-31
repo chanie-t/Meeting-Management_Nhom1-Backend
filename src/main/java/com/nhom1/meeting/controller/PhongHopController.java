@@ -1,10 +1,10 @@
+
 package com.nhom1.meeting.controller;
 
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,11 +57,11 @@ public class PhongHopController {
         return phongHopService.capNhat(maPhong, request);
     }
 
-    // Xoa mem phong hop - chi ADMIN
-    @DeleteMapping("/{maPhong}")
+    // Ngung su dung phong hop - chi ADMIN
+    @PostMapping("/{maPhong}/ngung-su-dung")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void xoa(@PathVariable Integer maPhong) {
-        phongHopService.xoa(maPhong);
+    public void ngungSuDung(@PathVariable Integer maPhong) {
+        phongHopService.ngungSuDung(maPhong);
     }
 }

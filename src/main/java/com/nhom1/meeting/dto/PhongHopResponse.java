@@ -1,6 +1,5 @@
-package com.nhom1.meeting.dto;
 
-import java.time.LocalDateTime;
+package com.nhom1.meeting.dto;
 
 public record PhongHopResponse(
         Integer maPhong,
@@ -8,7 +7,6 @@ public record PhongHopResponse(
         String viTri,
         Integer sucChua,
         String moTa,
-        String trangThai,
-        LocalDateTime ngayTao
+        String trangThai
 ) {
 }

@@ -1,5 +1,7 @@
+
 package com.nhom1.meeting.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -10,6 +12,7 @@ import com.nhom1.meeting.dto.PhongHopRequest;
 import com.nhom1.meeting.dto.PhongHopResponse;
 import com.nhom1.meeting.exception.LoiNghiepVu;
 import com.nhom1.meeting.model.PhongHop;
+import com.nhom1.meeting.repository.DatPhongRepository;
 import com.nhom1.meeting.repository.PhongHopRepository;
 
 @Service
@@ -17,9 +20,13 @@ import com.nhom1.meeting.repository.PhongHopRepository;
 public class PhongHopService {
 
     private final PhongHopRepository phongHopRepository;
+    private final DatPhongRepository datPhongRepository;
 
-    public PhongHopService(PhongHopRepository phongHopRepository) {
+    public PhongHopService(
+            PhongHopRepository phongHopRepository,
+            DatPhongRepository datPhongRepository) {
         this.phongHopRepository = phongHopRepository;
+        this.datPhongRepository = datPhongRepository;
     }
 
     // Danh sach phong hop
@@ -46,11 +53,12 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "Ten phong hop da ton tai");
+                    "Tên phòng họp đã tồn tại");
         }
 
         PhongHop phongHop = new PhongHop();
         capNhatThongTin(phongHop, request);
+
         phongHop.setTrangThai(
                 request.trangThai() == null || request.trangThai().isBlank()
                         ? "HOAT_DONG"
@@ -71,7 +79,12 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "Ten phong hop da ton tai");
+                    "Tên phòng họp đã tồn tại");
+        }
+
+        if (request.trangThai() != null
+                && "NGUNG_SU_DUNG".equals(request.trangThai().trim())) {
+            kiemTraConLuotDat(maPhong);
         }
 
         capNhatThongTin(phongHop, request);
@@ -83,22 +96,38 @@ public class PhongHopService {
         return chuyenDoiResponse(phongHopRepository.saveAndFlush(phongHop));
     }
 
-    // Xoa mem phong hop
+    // Ngung su dung phong hop
     @Transactional
-    public void xoa(Integer maPhong) {
+    public void ngungSuDung(Integer maPhong) {
         PhongHop phongHop = timPhongHop(maPhong);
 
         if ("NGUNG_SU_DUNG".equals(phongHop.getTrangThai())) {
-            throw new LoiNghiepVu(
-                    HttpStatus.CONFLICT,
-                    "PH02",
-                    "Phong hop da ngung su dung");
+            return;
         }
+
+        kiemTraConLuotDat(maPhong);
 
         phongHop.setTrangThai("NGUNG_SU_DUNG");
         phongHopRepository.save(phongHop);
     }
 
+    // Kiem tra phong con luot dat hay khong
+    private void kiemTraConLuotDat(Integer maPhong) {
+        boolean conLuotDat = datPhongRepository
+                .existsByPhongHop_MaPhongAndTrangThaiAndThoiGianTraPhongAfter(
+                        maPhong,
+                        "DA_DAT",
+                        LocalDateTime.now());
+
+        if (conLuotDat) {
+            throw new LoiNghiepVu(
+                    HttpStatus.CONFLICT,
+                    "PH03",
+                    "Phòng họp vẫn còn lượt đặt chưa kết thúc, không thể ngừng sử dụng");
+        }
+    }
+
+    // Kiem tra du lieu dau vao
     private void kiemTraDuLieu(PhongHopRequest request) {
         if (request == null
                 || request.tenPhong() == null
@@ -109,8 +138,8 @@ public class PhongHopService {
                 || request.sucChua() <= 0) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
-                    "PH03",
-                    "Thong tin phong hop khong hop le");
+                    "PH02",
+                    "Thông tin phòng họp không hợp lệ hoặc còn thiếu");
         }
 
         if (request.tenPhong().trim().length() > 100
@@ -118,8 +147,8 @@ public class PhongHopService {
                 || (request.moTa() != null && request.moTa().length() > 500)) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
-                    "PH03",
-                    "Thong tin phong hop vuot qua do dai cho phep");
+                    "PH02",
+                    "Thông tin phòng họp vượt quá độ dài cho phép");
         }
 
         if (request.trangThai() != null && !request.trangThai().isBlank()
@@ -127,11 +156,12 @@ public class PhongHopService {
                         .contains(request.trangThai().trim())) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
-                    "PH03",
-                    "Trang thai phong hop khong hop le");
+                    "PH02",
+                    "Trạng thái phòng họp không hợp lệ");
         }
     }
 
+    // Cap nhat thong tin phong hop
     private void capNhatThongTin(PhongHop phongHop, PhongHopRequest request) {
         phongHop.setTenPhong(request.tenPhong().trim());
         phongHop.setViTri(request.viTri().trim());
@@ -140,21 +170,23 @@ public class PhongHopService {
                 request.moTa() == null ? null : request.moTa().trim());
     }
 
+    // Tim phong hop theo ma
     private PhongHop timPhongHop(Integer maPhong) {
         if (maPhong == null || maPhong <= 0) {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
-                    "PH03",
-                    "Ma phong hop khong hop le");
+                    "PH02",
+                    "Mã phòng họp không hợp lệ");
         }
 
         return phongHopRepository.findById(maPhong)
                 .orElseThrow(() -> new LoiNghiepVu(
                         HttpStatus.NOT_FOUND,
-                        "PH04",
-                        "Khong tim thay phong hop"));
+                        "DL02",
+                        "Không tìm thấy phòng họp"));
     }
 
+    // Chuyen doi sang DTO response
     private PhongHopResponse chuyenDoiResponse(PhongHop phongHop) {
         return new PhongHopResponse(
                 phongHop.getMaPhong(),
@@ -162,7 +194,6 @@ public class PhongHopService {
                 phongHop.getViTri(),
                 phongHop.getSucChua(),
                 phongHop.getMoTa(),
-                phongHop.getTrangThai(),
-                phongHop.getNgayTao());
+                phongHop.getTrangThai());
     }
 }
