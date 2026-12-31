@@ -1,19 +1,25 @@
-
 package com.nhom1.meeting.repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import com.nhom1.meeting.model.PhongHop;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PhongHopRepository extends JpaRepository<PhongHop, Integer> {
+public interface PhongHopRepository
+        extends JpaRepository<PhongHop, Integer> {
 
     boolean existsByTenPhong(String tenPhong);
 
-    boolean existsByTenPhongAndMaPhongNot(String tenPhong, Integer maPhong);
+    boolean existsByTenPhongAndMaPhongNot(
+            String tenPhong, Integer maPhong);
 
     // Tim phong trong theo thoi gian va so luong nguoi tham gia
     @Query("""
@@ -33,4 +39,10 @@ public interface PhongHopRepository extends JpaRepository<PhongHop, Integer> {
             @Param("thoiGianTraPhong") LocalDateTime thoiGianTraPhong,
             @Param("soNguoi") Integer soNguoi
     );
+
+    // Khoa phong khi xu ly dat phong
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PhongHop p where p.maPhong = :ma")
+    Optional<PhongHop> khoaDeDat(
+            @Param("ma") Integer ma);
 }

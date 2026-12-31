@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
 import com.nhom1.meeting.service.DangNhapService;
@@ -165,5 +166,106 @@ class LichHopTests {
         gui(15, "", yeuCau("null")).andExpect(status().isForbidden());
         mvc.perform(post("/api/cuoc-hop").with(phien(4)).contentType(MediaType.APPLICATION_JSON)
                 .content(yeuCau("null"))).andExpect(status().isForbidden());
+    }
+
+    private ResultActions dat(int toi, int ma, int phong, String nhan, String tra) throws Exception {
+        return gui(toi, "/" + ma + "/dat-phong", """
+                {"maPhong":%d,"thoiGianNhanPhong":"%sT%s:00","thoiGianTraPhong":"%sT%s:00"}
+                """.formatted(phong, ngay, nhan, ngay, tra));
+    }
+
+    @Test
+    void datPhongChoCuocHopDaTao() throws Exception {
+        int ma = tao();
+        gui(4, "/" + ma + "/dat-phong", "{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DP06"));
+        dat(5, ma, 1, "08:45", "10:15").andExpect(status().isForbidden()).andExpect(jsonPath("$.ma").value("CH01"));
+        dat(4, ma, 99999, "08:45", "10:15").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("DP08"));
+        dat(4, ma, 1, "10:15", "08:45").andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DP11"));
+        dat(4, ma, 1, "09:15", "10:15").andExpect(status().isBadRequest()).andExpect(jsonPath("$.ma").value("DP12"));
+        int truoc = sql.queryForObject("select count(*) from cuoc_hop", Integer.class);
+        dat(4, ma, 1, "09:00", "10:00").andExpect(status().isOk()).andExpect(jsonPath("$.maDatPhong").isNumber());
+        assertEquals(truoc, sql.queryForObject("select count(*) from cuoc_hop", Integer.class));
+        dat(4, ma, 2, "09:00", "10:00").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH09"));
+        dat(4, tao(), 1, "08:45", "10:15").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("DP10"));
+    }
+
+    @Test
+    void nguoiTaoBiHaVaiTroKhongDuocDatPhong() throws Exception {
+        int ma = tao();
+        var phienCu = phien(4);
+        int vaiTroCu = sql.queryForObject("select ma_vai_tro from nguoi_dung where ma_nguoi_dung=4", Integer.class);
+        try {
+            sql.update("update nguoi_dung set ma_vai_tro=3 where ma_nguoi_dung=4");
+            mvc.perform(post("/api/cuoc-hop/{ma}/dat-phong", ma).with(phienCu).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"maPhong":2,"thoiGianNhanPhong":"%sT09:00:00","thoiGianTraPhong":"%sT10:00:00"}
+                        """.formatted(ngay, ngay)))
+                    .andExpect(status().isForbidden());
+        } finally {
+            sql.update("update nguoi_dung set ma_vai_tro=? where ma_nguoi_dung=4", vaiTroCu);
+        }
+        assertEquals(0, sql.queryForObject("select count(*) from dat_phong where ma_cuoc_hop=?", Integer.class, ma));
+    }
+
+    @Test
+    void tuChoiDatPhongKhiDaDenGioHop() throws Exception {
+        int ma = tao();
+        var batDau = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(1).withNano(0);
+        var ketThuc = batDau.plusHours(1);
+        sql.update("update cuoc_hop set thoi_gian_bat_dau=?, thoi_gian_ket_thuc=? where ma_cuoc_hop=?",
+                batDau, ketThuc, ma);
+        gui(4, "/" + ma + "/dat-phong", """
+                {"maPhong":2,"thoiGianNhanPhong":"%s","thoiGianTraPhong":"%s"}
+                """.formatted(batDau, ketThuc))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH03"))
+                .andExpect(jsonPath("$.thongBao").value("Đã đến giờ họp"));
+        assertEquals(0, sql.queryForObject("select count(*) from dat_phong where ma_cuoc_hop=?", Integer.class, ma));
+    }
+
+    @Test
+    void datDongThoi() throws Exception {
+        int ma = tao();
+        int khac = tao();
+        kiemTraHaiYeuCau(ma, 4, khac, 4, "DP10");
+        int chung = tao();
+        kiemTraHaiYeuCau(chung, 5, chung, 6, "CH09");
+    }
+
+    private void kiemTraHaiYeuCau(int a, int p, int b, int q, String loi) throws Exception {
+        var cho = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var x = pool.submit(() -> { cho.await(); return dat(4, a, p, "09:00", "10:00").andReturn().getResponse(); });
+            var y = pool.submit(() -> { cho.await(); return dat(4, b, q, "09:00", "10:00").andReturn().getResponse(); });
+            var mot = x.get();
+            var hai = y.get();
+            assertEquals(200, Math.min(mot.getStatus(), hai.getStatus()));
+            assertEquals(409, Math.max(mot.getStatus(), hai.getStatus()));
+            var thatBai = mot.getStatus() == 409 ? mot : hai;
+            assertEquals(loi, json.readTree(thatBai.getContentAsByteArray()).get("ma").asText());
+        }
+    }
+
+    @Test
+    void tuChoiHanCheVaThieuCho() throws Exception {
+        int ma = tao();
+        sql.update("insert into han_che_dat_phong(ma_nguoi_dung, ma_phong) values(4, 2)");
+        try {
+            dat(4, ma, 2, "09:00", "10:00").andExpect(status().isForbidden()).andExpect(jsonPath("$.ma").value("DP07"));
+        } finally {
+            sql.update("delete from han_che_dat_phong where ma_nguoi_dung=4 and ma_phong=2");
+        }
+        gui(4, "/" + ma + "/nguoi-tham-du", """
+                [{"maNguoiDung":17,"vaiTroHop":"THU_KY"},{"maNguoiDung":18,"vaiTroHop":"THANH_VIEN"}]
+                """).andExpect(status().isNoContent());
+        dat(4, ma, 1, "09:00", "10:00").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("DP09"));
+        assertEquals(0, sql.queryForObject("select count(*) from dat_phong where ma_cuoc_hop=?", Integer.class, ma));
+    }
+
+    @Test
+    void tuChoiCuocHopKhongTonTaiHoacDaHuy() throws Exception {
+        dat(4, 999999, 2, "09:00", "10:00").andExpect(status().isNotFound()).andExpect(jsonPath("$.ma").value("DL02"));
+        int ma = tao();
+        sql.update("update cuoc_hop set trang_thai='DA_HUY', ly_do_huy='Kiem thu' where ma_cuoc_hop=?", ma);
+        dat(4, ma, 2, "09:00", "10:00").andExpect(status().isConflict()).andExpect(jsonPath("$.ma").value("CH02"));
     }
 }

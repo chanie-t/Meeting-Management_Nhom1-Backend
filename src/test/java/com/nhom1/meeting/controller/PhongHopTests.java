@@ -1,4 +1,3 @@
-
 package com.nhom1.meeting.controller;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -63,7 +62,7 @@ class PhongHopTests {
     // 1. Khong cho cap nhat sang NGUNG_SU_DUNG khi con luot dat
     @Test
     void capNhatNgungSuDungKhiConLuotDatTraPH03() throws Exception {
-        when(phongHopRepository.findById(1))
+        when(phongHopRepository.khoaDeDat(1))
                 .thenReturn(Optional.of(taoPhongHop()));
 
         when(datPhongRepository
@@ -95,7 +94,7 @@ class PhongHopTests {
     // 2. Khong cho ngung su dung khi con luot dat
     @Test
     void ngungSuDungKhiConLuotDatTraPH03() throws Exception {
-        when(phongHopRepository.findById(1))
+        when(phongHopRepository.khoaDeDat(1))
                 .thenReturn(Optional.of(taoPhongHop()));
 
         when(datPhongRepository
@@ -107,6 +106,9 @@ class PhongHopTests {
                         .with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.ma").value("PH03"));
+
+        verify(phongHopRepository, never())
+                .saveAndFlush(any(PhongHop.class));
     }
 
     // 3. Ngung su dung thanh cong khi khong con luot dat
@@ -114,7 +116,7 @@ class PhongHopTests {
     void ngungSuDungThanhCong() throws Exception {
         PhongHop phongHop = taoPhongHop();
 
-        when(phongHopRepository.findById(1))
+        when(phongHopRepository.khoaDeDat(1))
                 .thenReturn(Optional.of(phongHop));
 
         when(datPhongRepository
@@ -126,13 +128,13 @@ class PhongHopTests {
                         .with(csrf()))
                 .andExpect(status().isNoContent());
 
-        verify(phongHopRepository).save(phongHop);
+        verify(phongHopRepository).saveAndFlush(phongHop);
     }
 
     // 4. Khong tim thay phong hop
     @Test
     void khongTimThayPhongHopTraDL02() throws Exception {
-        when(phongHopRepository.findById(99))
+        when(phongHopRepository.khoaDeDat(99))
                 .thenReturn(Optional.empty());
 
         mvc.perform(post("/api/phong-hop/99/ngung-su-dung")
