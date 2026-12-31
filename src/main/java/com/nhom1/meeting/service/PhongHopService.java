@@ -3,6 +3,7 @@ package com.nhom1.meeting.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +60,21 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PT01",
-                    "Th\u1eddi gian ho\u1eb7c s\u1ed1 ng\u01b0\u1eddi tham gia kh\u00f4ng h\u1ee3p l\u1ec7");
+                    "Thời gian hoặc số người tham gia không hợp lệ");
+        }
+
+        String viTriDaChuanHoa = viTri == null ? null : viTri.trim();
+
+        if (viTriDaChuanHoa != null
+                && viTriDaChuanHoa.length() > 150) {
+            throw new LoiNghiepVu(
+                    HttpStatus.BAD_REQUEST,
+                    "PT01",
+                    "Vị trí tìm kiếm không được vượt quá 150 ký tự");
+        }
+
+        if (viTriDaChuanHoa != null && viTriDaChuanHoa.isEmpty()) {
+            viTriDaChuanHoa = null;
         }
 
         return phongTrongProcedure.timPhongTrong(
@@ -67,7 +82,7 @@ public class PhongHopService {
                 gioNhan,
                 gioTra,
                 soNguoi,
-                viTri);
+                viTriDaChuanHoa);
     }
 
     @Transactional
@@ -80,7 +95,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "T\u00ean ph\u00f2ng h\u1ecdp \u0111\u00e3 t\u1ed3n t\u1ea1i");
+                    "Tên phòng họp đã tồn tại");
         }
 
         PhongHop phongHop = new PhongHop();
@@ -91,8 +106,16 @@ public class PhongHopService {
                         ? "HOAT_DONG"
                         : request.trangThai().trim());
 
-        return chuyenDoiResponse(
-                phongHopRepository.saveAndFlush(phongHop));
+        try {
+            return chuyenDoiResponse(
+                    phongHopRepository.saveAndFlush(phongHop));
+        } catch (DataIntegrityViolationException e) {
+            // Hai người cùng tạo một tên phòng: CSDL chặn người đến sau.
+            throw new LoiNghiepVu(
+                    HttpStatus.CONFLICT,
+                    "PH01",
+                    "Tên phòng họp đã tồn tại");
+        }
     }
 
     @Transactional
@@ -116,7 +139,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH01",
-                    "T\u00ean ph\u00f2ng h\u1ecdp \u0111\u00e3 t\u1ed3n t\u1ea1i");
+                    "Tên phòng họp đã tồn tại");
         }
 
         if (ngungSuDung) {
@@ -155,7 +178,7 @@ public class PhongHopService {
                 .orElseThrow(() -> new LoiNghiepVu(
                         HttpStatus.NOT_FOUND,
                         "DL02",
-                        "Kh\u00f4ng t\u00ecm th\u1ea5y ph\u00f2ng h\u1ecdp"));
+                        "Không tìm thấy phòng họp"));
     }
 
     private void kiemTraConLuotDat(Integer maPhong) {
@@ -169,7 +192,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.CONFLICT,
                     "PH03",
-                    "Ph\u00f2ng h\u1ecdp v\u1eabn c\u00f2n l\u01b0\u1ee3t \u0111\u1eb7t ch\u01b0a k\u1ebft th\u00fac, kh\u00f4ng th\u1ec3 ng\u1eebng s\u1eed d\u1ee5ng");
+                    "Phòng họp vẫn còn lượt đặt chưa kết thúc, không thể ngừng sử dụng");
         }
     }
 
@@ -184,7 +207,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Th\u00f4ng tin ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7 ho\u1eb7c c\u00f2n thi\u1ebfu");
+                    "Thông tin phòng họp không hợp lệ hoặc còn thiếu");
         }
 
         if (request.tenPhong().trim().length() > 100
@@ -194,7 +217,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Th\u00f4ng tin ph\u00f2ng h\u1ecdp v\u01b0\u1ee3t qu\u00e1 \u0111\u1ed9 d\u00e0i cho ph\u00e9p");
+                    "Thông tin phòng họp vượt quá độ dài cho phép");
         }
 
         if (request.trangThai() != null
@@ -204,7 +227,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "Tr\u1ea1ng th\u00e1i ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7");
+                    "Trạng thái phòng họp không hợp lệ");
         }
     }
 
@@ -213,7 +236,7 @@ public class PhongHopService {
             throw new LoiNghiepVu(
                     HttpStatus.BAD_REQUEST,
                     "PH02",
-                    "M\u00e3 ph\u00f2ng h\u1ecdp kh\u00f4ng h\u1ee3p l\u1ec7");
+                    "Mã phòng họp không hợp lệ");
         }
     }
 
@@ -224,7 +247,7 @@ public class PhongHopService {
                 .orElseThrow(() -> new LoiNghiepVu(
                         HttpStatus.NOT_FOUND,
                         "DL02",
-                        "Kh\u00f4ng t\u00ecm th\u1ea5y ph\u00f2ng h\u1ecdp"));
+                        "Không tìm thấy phòng họp"));
     }
 
     private void capNhatThongTin(

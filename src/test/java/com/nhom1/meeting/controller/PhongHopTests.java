@@ -1,5 +1,7 @@
 package com.nhom1.meeting.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,12 +12,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,6 +28,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.nhom1.meeting.config.SecurityConfig;
+import com.nhom1.meeting.exception.LoiNghiepVu;
 import com.nhom1.meeting.model.PhongHop;
 import com.nhom1.meeting.repository.DatPhongRepository;
 import com.nhom1.meeting.repository.PhongHopRepository;
@@ -37,6 +43,9 @@ class PhongHopTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    PhongHopService phongHopService;
 
     @MockitoBean
     PhongHopRepository phongHopRepository;
@@ -154,5 +163,67 @@ class PhongHopTests {
                         .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.ma").value("PH02"));
+    }
+
+    // 6. Trung ten phong khi luu CSDL tra PH01
+    @Test
+    void taoPhongTrungTenDoDongThoiTraPH01() throws Exception {
+        when(phongHopRepository.existsByTenPhong("Phong hop A"))
+                .thenReturn(false);
+
+        when(phongHopRepository.saveAndFlush(any(PhongHop.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        String duLieu = """
+                {
+                    "tenPhong": "Phong hop A",
+                    "viTri": "Tang 2",
+                    "sucChua": 20,
+                    "moTa": "Phong hop tieu chuan",
+                    "trangThai": "HOAT_DONG"
+                }
+                """;
+
+        mvc.perform(post("/api/phong-hop")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(duLieu))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.ma").value("PH01"));
+    }
+
+    // 7. Vi tri tim kiem dai hon 150 ky tu tra PT01
+    @Test
+    void viTriTimKiemQua150KyTuTraPT01() {
+        LocalDateTime gioNhan = LocalDateTime.now().plusDays(1);
+        LocalDateTime gioTra = gioNhan.plusHours(1);
+        String viTriQuaDai = "A".repeat(151);
+
+        LoiNghiepVu loi = assertThrows(
+                LoiNghiepVu.class,
+                () -> phongHopService.timPhongTrong(
+                        1, gioNhan, gioTra, null, viTriQuaDai));
+
+        assertEquals("PT01", loi.getMa());
+
+        verify(phongTrongProcedure, never())
+                .timPhongTrong(any(), any(), any(), any(), any());
+    }
+
+    // 8. Tu dong loai bo khoang trang dau va cuoi cua vi tri
+    @Test
+    void timPhongTrongTuDongTrimViTri() {
+        LocalDateTime gioNhan = LocalDateTime.now().plusDays(1);
+        LocalDateTime gioTra = gioNhan.plusHours(1);
+
+        when(phongTrongProcedure.timPhongTrong(
+                1, gioNhan, gioTra, null, "Tang 2"))
+                .thenReturn(List.of());
+
+        phongHopService.timPhongTrong(
+                1, gioNhan, gioTra, null, "  Tang 2  ");
+
+        verify(phongTrongProcedure).timPhongTrong(
+                1, gioNhan, gioTra, null, "Tang 2");
     }
 }
