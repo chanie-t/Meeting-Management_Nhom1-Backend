@@ -1,9 +1,16 @@
 package com.nhom1.meeting.repository;
 
+import java.util.Optional;
 import com.nhom1.meeting.model.DatPhong;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-public interface DatPhongRepository
-        extends JpaRepository<DatPhong, Integer> {
+public interface DatPhongRepository extends JpaRepository<DatPhong, Integer> {
 
+    @Query("""
+        select d from DatPhong d join fetch d.phongHop
+        where d.cuocHop.maCuocHop = :ma and d.trangThai = 'DA_DAT'
+        """)
+    Optional<DatPhong> phongDangDat(@Param("ma") Integer ma);
 }

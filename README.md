@@ -64,6 +64,27 @@ src/main/java/com/nhom1/meeting/
 └── exception/     Báo lỗi chung
 ```
 
+## Chạy kiểm thử lịch họp (STT 8)
+
+`LichHopTests` tự bỏ qua khi thiếu `STT8_MYSQL_PORT`. Thủ tục tạo họp tự COMMIT nên mỗi lần chạy cần một MySQL tạm riêng, có dữ liệu mẫu mới.
+
+1. Tạo một instance MySQL 8 tạm trên máy, ví dụ cổng `3307`, thư mục dữ liệu có chứa `us373-` (ví dụ `us373-stt8/data`). Không dùng cổng 3306 hoặc database chung.
+2. Trong Workbench, kết nối đến instance tạm và chạy `SELECT @@port, @@datadir;` để kiểm tra đúng cổng và thư mục **trước khi nạp SQL**. File đầu tiên xóa dữ liệu cũ.
+3. Trên kết nối tạm, chạy lần lượt file 1, 2, 3 trong mục Tạo cơ sở dữ liệu ở trên, rồi `database/thu_tuc/sp_dat_phong_hop.sql`.
+4. Mở một terminal PowerShell mới tại thư mục backend. Thay cổng và tài khoản theo instance tạm. Chỉ nhập mật khẩu của MySQL tạm khi được hỏi.
+
+```powershell
+$env:STT8_MYSQL_PORT = '3307'
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://127.0.0.1:$env:STT8_MYSQL_PORT/quan_ly_lich_hop?connectionTimeZone=Asia/Ho_Chi_Minh"
+$env:SPRING_DATASOURCE_USERNAME = 'root'
+$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mật khẩu MySQL tạm' -AsSecureString)).Password
+$env:SPRING_JPA_HIBERNATE_DDL_AUTO = 'validate'
+$env:SPRING_SQL_INIT_MODE = 'never'
+.\mvnw.cmd "-Dtest=LichHopTests" clean test
+```
+
+Kiểm tra dòng `LichHopTests` có 7 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
+
 ## Quy ước làm việc
 
 Không push thẳng lên `main` và `develop`. Mọi thay đổi đi qua Pull Request.
