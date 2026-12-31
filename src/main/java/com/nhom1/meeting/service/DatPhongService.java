@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 import com.nhom1.meeting.dto.DatPhongKemRequest;
+import com.nhom1.meeting.dto.HuyDatPhongRequest;
 import com.nhom1.meeting.dto.KetQuaDatPhong;
 import com.nhom1.meeting.exception.LoiNghiepVu;
 import com.nhom1.meeting.model.DatPhong;
@@ -81,5 +82,36 @@ public class DatPhongService {
         d.setThoiGianNhanPhong(nhan);
         d.setThoiGianTraPhong(tra);
         return new KetQuaDatPhong(datPhong.save(d).getMaDatPhong());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void huy(Integer toi, Integer ma, HuyDatPhongRequest r) {
+        String lyDo = r.lyDoHuy();
+        if (lyDo == null || lyDo.isBlank()) {
+            throw new LoiNghiepVu(BAD_REQUEST, "CH04", "Vui lòng nhập lý do hủy đặt phòng");
+        }
+        if (lyDo.codePointCount(0, lyDo.length()) > 500) {
+            throw new LoiNghiepVu(BAD_REQUEST, "DL01", "Lý do hủy không được vượt quá 500 ký tự");
+        }
+
+        // Khóa cuộc họp trước khi đọc trạng thái lượt đặt, cùng thứ tự với hủy cuộc họp.
+        var h = datPhong.timMaCuocHop(ma).flatMap(hop::khoaDeMoi).orElseThrow(() ->
+                new LoiNghiepVu(NOT_FOUND, "DL02", "Không tìm thấy lượt đặt phòng"));
+        if (!toi.equals(h.getNguoiTao().getMaNguoiDung())) {
+            throw new LoiNghiepVu(FORBIDDEN, "CH01", "Bạn không phải người tạo cuộc họp");
+        }
+        var d = datPhong.findById(ma).orElseThrow(() ->
+                new LoiNghiepVu(NOT_FOUND, "DL02", "Không tìm thấy lượt đặt phòng"));
+        if ("DA_HUY".equals(d.getTrangThai())) {
+            throw new LoiNghiepVu(CONFLICT, "CH07", "Lượt đặt phòng này đã hủy");
+        }
+        if (!"DA_LEN_LICH".equals(h.getTrangThai())) {
+            throw new LoiNghiepVu(CONFLICT, "CH02", "Cuộc họp không còn ở trạng thái cho phép");
+        }
+        if (!h.getThoiGianBatDau().isAfter(LocalDateTime.now(GIO_VN))) {
+            throw new LoiNghiepVu(CONFLICT, "CH03", "Đã đến giờ họp, không hủy được");
+        }
+        d.setTrangThai("DA_HUY");
+        d.setLyDoHuy(lyDo.strip());
     }
 }

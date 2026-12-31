@@ -136,7 +136,8 @@ $env:SPRING_DATASOURCE_USERNAME = 'root'
 $env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mật khẩu MySQL tạm' -AsSecureString)).Password
 $env:SPRING_JPA_HIBERNATE_DDL_AUTO = 'validate'
 $env:SPRING_SQL_INIT_MODE = 'never'
-.\mvnw.cmd "-Dtest=LichHopTests,DiemDanhTests" clean test
+# STT 12 cần cùng MySQL tạm và dữ liệu mẫu như STT 10. HuyDatPhongTests có 5 test, Skipped: 0.
+.\mvnw.cmd "-Dtest=LichHopTests,DiemDanhTests,HuyDatPhongTests" clean test
 ```
 
 Kiểm tra `LichHopTests` có 18 test, `DiemDanhTests` có 5 test, không lỗi và `Skipped: 0`. Đóng terminal để bỏ các biến môi trường và dừng instance tạm sau khi chạy. Không cần sửa `.env`.
